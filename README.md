@@ -137,3 +137,6 @@ Nouvel onglet Rayon (ordinateur et mobile). Les références du catalogue actif 
 
 ## Plan du rayon — V1.1
 Le plan représente un seul îlot rectangulaire vu du dessus. Faces A et B = longs côtés, C et D = extrémités. Chaque face est cliquable, avec aperçu coloré des remplissages et détail des niveaux. Les identifiants historiques `legumes`, `fruits`, `saison`, `libre` sont conservés respectivement pour A, B, C, D afin de ne pas perdre les emplacements existants. Trois niveaux par face à titre indicatif. Le nombre de paniers exact et les dimensions ne sont pas déduits des photos.
+
+## Îlot avec frigo intégré — V1.2
+Un frigo intégré à une des quatre faces (C proposée, modifiable via accès gestion). Le catalogue peut affecter les produits à la zone fraîche, avec trois niveaux indicatifs. La zone DLC est un suivi secondaire par référence, avec date et quantité en unités physiques, sans déduire le stock ni déplacer l’emplacement principal. Les dates proches, du jour et dépassées sont signalées. Les champs sont conservés dans le catalogue versionné existant, les sauvegardes et l'historique local. Aucun produit ni stock fictif créé. Les observations et dates doivent être vérifiées sur les produits.

@@ -231,7 +231,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .list-line .qty input{width:36px}
 }
 
-</style><link rel="stylesheet" href="freshdesk-v5.css?v=5.4.0"><link rel="stylesheet" href="freshdesk-mobile.css?v=6.0.0"><link rel="stylesheet" href="freshdesk-mobile-v7.css?v=7.0.0"><link rel="stylesheet" href="freshdesk-mobile-v8.css?v=8.0.0"><link rel="stylesheet" href="freshdesk-mobile-v9.css?v=9.0.0"><link rel="stylesheet" href="freshdesk-stock.css?v=1.1.1"><link rel="stylesheet" href="freshdesk-insights.css?v=1.0.3"><link rel="stylesheet" href="freshdesk-rayon.css?v=1.1.0"><script>try{document.documentElement.dataset.fleTheme=localStorage.getItem('freshdesk.theme.v5')||'light'}catch{}</script></head><body>
+</style><link rel="stylesheet" href="freshdesk-v5.css?v=5.4.0"><link rel="stylesheet" href="freshdesk-mobile.css?v=6.0.0"><link rel="stylesheet" href="freshdesk-mobile-v7.css?v=7.0.0"><link rel="stylesheet" href="freshdesk-mobile-v8.css?v=8.0.0"><link rel="stylesheet" href="freshdesk-mobile-v9.css?v=9.0.0"><link rel="stylesheet" href="freshdesk-stock.css?v=1.1.1"><link rel="stylesheet" href="freshdesk-insights.css?v=1.0.3"><link rel="stylesheet" href="freshdesk-rayon.css?v=1.2.0"><script>try{document.documentElement.dataset.fleTheme=localStorage.getItem('freshdesk.theme.v5')||'light'}catch{}</script></head><body>
 <div class="shell"><aside class="side"><div class="brand"><span class="brand-logo"><img src="brand-fresh.svg" alt="Symbole Carrefour en vert et orange"></span><div class="brand-name">FreshDesk<small>FRUITS & LÉGUMES</small></div></div><div class="side-context"><span class="side-context-dot"></span> Gestion magasin <span class="side-context-b">/ Frais</span></div><div class="side-label">COMMANDES</div><button data-view="catalog" class="active">▦ &nbsp; Catalogue produits</button><button data-view="order">▤ &nbsp; Ma commande</button><div class="side-label" style="margin-top:27px">OUTILS & DONNÉES</div><button id="sidePrint">⎙ &nbsp; Imprimer le bon</button><button type="button" id="fleHistorySide">↶ &nbsp; Historique des modifications</button><button id="exportBtn">⇩ &nbsp; Sauvegarde JSON</button><button id="importBtn">⇧ &nbsp; Importer</button><a class="fle-hub-link" href="/hub/">Retour au City Hub <span aria-hidden="true">↗</span></a><div class="bottom"><span id="syncDot" class="dot"></span><strong id="syncTitle">Connexion…</strong><div id="syncText">Chargement des commandes</div></div></aside>
 <div class="main"><header class="top"><div class="top-location"><span class="mini-logo"><img src="brand-fresh.svg" alt=""></span><span class="top-suite">CARREFOUR CITY <span class="top-divider">/</span> COMMANDES F&amp;L</span></div><div class="top-right"><a class="fle-hub-top" href="/hub/" aria-label="Retour au portail City Hub">↗ Hub</a><span class="date" id="today"></span><button id="refresh">↻ Actualiser</button><button id="adminBtn">🔒 Accès gestion</button><button type="button" id="fleThemeBtn" class="fle-theme-btn" aria-label="Activer le mode nuit" aria-pressed="false" title="Mode nuit">☾</button></div></header>
 <main class="content"><section class="heading fle-v4-photo-hero"><div class="fle-v4-copy"><div class="fle-v4-identity"><span class="fle-v4-mark"><img src="brand-fresh.svg" alt=""></span><span class="overline">CARREFOUR CITY · RAYON FRUITS &amp; LÉGUMES</span></div><h1>Fruits &amp; légumes <span class="heading-tag">Commandes</span></h1><p>Choisissez vos produits, indiquez les quantités et préparez le bon.</p></div><div class="fle-mobile-hero-actions"><a class="fle-v4-catalogue" data-view="catalog" href="#fle-catalogue">Voir les produits <span aria-hidden="true">→</span></a><button class="btn primary" id="add"><span aria-hidden="true">+</span> Ajouter un produit</button><button class="fle-mobile-install" id="fleInstall" type="button" aria-label="Installer FreshDesk sur le téléphone">⇩ Installer FreshDesk</button></div></section>
@@ -253,7 +253,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </nav>
 <dialog id="fleInstallDialog" aria-labelledby="fleInstallTitle"><h2 id="fleInstallTitle">Installer FreshDesk sur ton téléphone</h2><p id="fleInstallInstructions">Sur iPhone : ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ». Sur Android : ouvre le menu du navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p><button type="button" id="fleInstallClose">Compris</button></dialog>
 <input type="file" accept=".json,application/json" id="importFile" hidden><div id="toast" class="toast hidden" role="status"></div><section id="printSheet" class="print-sheet" aria-label="Bon de commande"></section>
-<script src="config.js"></script><script src="freshdesk-analytics-core.js?v=1.0.1" defer></script><script src="freshdesk-rayon-core.js?v=1.1.0" defer></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" defer></script>
+<script src="config.js"></script><script src="freshdesk-analytics-core.js?v=1.0.1" defer></script><script src="freshdesk-rayon-core.js?v=1.2.0" defer></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" defer></script>
 <script defer>
 document.addEventListener('DOMContentLoaded',()=>{'use strict';
 const $=id=>document.getElementById(id),SEASONS=['Printemps','Été','Automne','Hiver'];
@@ -281,7 +281,7 @@ const sanitize=a=>a.filter(p=>p&&typeof p.name==='string').slice(0,3000).map((p,
  status:p.status==='paused'?'paused':'active',note:String(p.note||'').slice(0,500),
  stock:stockValue(p.stock),stockMin:validStockNumber(p.stockMin)?Number(p.stockMin):0,
  stockUpdatedAt:typeof p.stockUpdatedAt==='string'?p.stockUpdatedAt.slice(0,36):null,
- stockEvents:stockEvents(p.stockEvents),shelfPlacement:window.FreshDeskRayon.normalize(p.shelfPlacement),shelfFill:shelfValue(p.shelfFill),shelfUpdatedAt:typeof p.shelfUpdatedAt==='string'?p.shelfUpdatedAt.slice(0,36):null,analytics:window.FreshDeskAnalytics.normalize(p)
+ stockEvents:stockEvents(p.stockEvents),shelfPlacement:window.FreshDeskRayon.normalize(p.shelfPlacement),rayonFridgeFace:window.FreshDeskRayon.faceValue(p.rayonFridgeFace),shelfDlc:window.FreshDeskRayon.dlcValue(p.shelfDlc),shelfFill:shelfValue(p.shelfFill),shelfUpdatedAt:typeof p.shelfUpdatedAt==='string'?p.shelfUpdatedAt.slice(0,36):null,analytics:window.FreshDeskAnalytics.normalize(p)
 }));
 let products=seeded(),view='catalog',layout=localStorage.getItem('freshdesk-layout')||(window.matchMedia('(max-width:700px)').matches?'list':'table'),server=false,client=null,version=0,admin=false,pin='',dirty=false,saving=false,queued=false,conflict=false,revision=0,saveTimer=null,editing=null,noticeTimer=null;
 if(!['table','list','cards'].includes(layout))layout='table';
@@ -320,7 +320,7 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.datase
 for(const id of ['search','category','season','status','shelfFilter'])$(id).addEventListener(id==='search'?'input':'change',render);
 const workspace=document.querySelector('.workspace');workspace.addEventListener('click',e=>{const b=e.target.closest('[data-edit],[data-qty]');if(!b)return;if(b.dataset.edit){openEdit(b.dataset.edit);return}if(!canEdit())return;const p=products.find(x=>x.id===b.dataset.id);if(!p||p.status==='paused')return;if(p.analytics?.sentQty>0){notice('Commande marquée envoyée : annule le marquage avant de changer la quantité.');return}p.qty=Math.max(0,p.qty+(b.dataset.qty==='plus'?1:-1));changed()});workspace.addEventListener('change',e=>{const id=e.target.dataset.qtyInput;if(!id||!canEdit())return;const p=products.find(x=>x.id===id);if(!p||p.status==='paused')return;if(p.analytics?.sentQty>0){e.target.value=String(p.qty);notice('Commande marquée envoyée : annule le marquage avant modification.');return}p.qty=Math.max(0,Math.floor(Number(e.target.value)||0));changed()});
 $('productForm').onsubmit=e=>{e.preventDefault();if(!canEdit())return;const f=e.currentTarget,p={id:editing||`custom-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name:f.elements.name.value.trim(),category:f.elements.category.value,seasons:[...f.querySelectorAll('[name="seasons"]:checked')].map(c=>c.value),qty:Math.max(0,Math.floor(Number(f.elements.qty.value)||0)),unit:f.elements.unit.value,status:f.elements.status.value,note:f.elements.note.value.trim()};if(!p.name)return;if(editing){const i=products.findIndex(x=>x.id===editing);if(i>=0){
- const old=products[i];p.stock=old.stock;p.stockMin=old.stockMin;p.stockUpdatedAt=old.stockUpdatedAt;p.stockEvents=old.stockEvents;p.analytics=old.analytics;p.shelfFill=old.shelfFill;p.shelfUpdatedAt=old.shelfUpdatedAt;p.shelfPlacement=old.shelfPlacement||null;
+ const old=products[i];p.stock=old.stock;p.stockMin=old.stockMin;p.stockUpdatedAt=old.stockUpdatedAt;p.stockEvents=old.stockEvents;p.analytics=old.analytics;p.shelfFill=old.shelfFill;p.shelfUpdatedAt=old.shelfUpdatedAt;p.shelfPlacement=old.shelfPlacement||null;p.rayonFridgeFace=old.rayonFridgeFace||null;p.shelfDlc=old.shelfDlc||[];
  if(old.analytics?.sentQty>0&&(old.unit!==p.unit||old.qty!==p.qty)){notice('Commande marquée envoyée : annule ce marquage ou réceptionne avant de changer les quantités.');return}
  if(old.unit!==p.unit){
   if(!confirm('Tu modifies l’unité de '+p.name+' ('+old.unit+' → '+p.unit+').\nLe stock devra être réinventorié et la quantité de commande sera remise à zéro. Continuer ?'))return;
@@ -330,7 +330,7 @@ $('productForm').onsubmit=e=>{e.preventDefault();if(!canEdit())return;const f=e.
   p.analytics={...p.analytics,lots:[],sentQty:0,lastSentAt:null};
  }
  products[i]=p;
-}}else{p.stock=null;p.stockMin=0;p.stockUpdatedAt=null;p.stockEvents=[];p.shelfPlacement=null;p.shelfFill=null;p.shelfUpdatedAt=null;p.analytics={events:[],months:[],lots:[],sentQty:0,lastSentAt:null};products.push(p)};closeEdit();changed();notice('Produit enregistré')};
+}}else{p.stock=null;p.stockMin=0;p.stockUpdatedAt=null;p.stockEvents=[];p.shelfPlacement=null;p.rayonFridgeFace=window.FreshDeskRayon.fridgeFace(products);p.shelfDlc=[];p.shelfFill=null;p.shelfUpdatedAt=null;p.analytics={events:[],months:[],lots:[],sentQty:0,lastSentAt:null};products.push(p)};closeEdit();changed();notice('Produit enregistré')};
 $('delete').onclick=()=>{if(!canEdit()||!editing||!confirm('Supprimer définitivement le produit et son historique de stock ?'))return;products=products.filter(p=>p.id!==editing);closeEdit();changed();notice('Produit supprimé')};$('add').onclick=()=>openEdit();$('closeEdit').onclick=closeEdit;$('editOverlay').onclick=e=>{if(e.target===$('editOverlay'))closeEdit()};
 $('adminBtn').onclick=()=>{if(admin){if(dirty||saving||conflict){notice('Attends la sauvegarde ou exporte tes données');return}admin=false;pin='';render();notice('Consultation activée')}else $('codeOverlay').classList.remove('hidden')};$('closeCode').onclick=()=>$('codeOverlay').classList.add('hidden');$('codeOverlay').onclick=e=>{if(e.target===$('codeOverlay'))$('codeOverlay').classList.add('hidden')};$('codeForm').onsubmit=async e=>{e.preventDefault();if(!server){notice('Configure Supabase dans config.js');return}pin=$('codeInput').value;$('unlock').disabled=true;$('codeError').classList.add('hidden');try{await request('check');admin=true;$('codeInput').value='';$('codeOverlay').classList.add('hidden');render();notice('Gestion activée')}catch(err){pin='';$('codeError').textContent='Code incorrect ou accès Supabase indisponible : '+err.message;$('codeError').classList.remove('hidden')}finally{$('unlock').disabled=false}};
 for(const id of ['topPrint','mainPrint','sidePrint'])$(id).onclick=printNow;window.addEventListener('beforeprint',buildPrint);
@@ -345,6 +345,8 @@ $('reset').onclick=()=>{if(!canEdit())return;if(products.some(p=>p.analytics?.se
    }
    if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'analytics'))p.analytics=previous.analytics;
    if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'shelfPlacement'))p.shelfPlacement=previous.shelfPlacement||null;
+   if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'shelfDlc'))p.shelfDlc=previous.shelfDlc||[];
+   if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'rayonFridgeFace'))p.rayonFridgeFace=previous.rayonFridgeFace||null;
    if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'shelfFill')){p.shelfFill=previous.shelfFill;p.shelfUpdatedAt=previous.shelfUpdatedAt}
    return p;
   });
@@ -436,6 +438,18 @@ window.addEventListener('fle:rayon-place',e=>{
  if(d.type==='adopt'){const all=window.FreshDeskRayon.placements(products);for(const p of products){if(!p.shelfPlacement){const v=all.get(p.id);p.shelfPlacement=window.FreshDeskRayon.normalize(v)}}changed();notice('Disposition enregistrée · sauvegarde en cours.');return}
  const moves=window.FreshDeskRayon.move(products,d.id,d.zone,d.level,d.beforeId);if(!moves){stockMessage(false,'Emplacement invalide.');return}for(const m of moves){const p=products.find(x=>x.id===m.id);if(p)p.shelfPlacement=m.placement}changed();notice('Emplacement enregistré · sauvegarde en cours.');
 });
+window.addEventListener('fle:rayon-fridge-face',e=>{
+ if(!canEdit()||saving||conflict)return;
+ const face=window.FreshDeskRayon.faceValue(e.detail?.face);if(!face||!products.length)return;
+ for(const p of products)p.rayonFridgeFace=face;changed();notice('Face du frigo enregistrée.');
+});
+window.addEventListener('fle:rayon-dlc',e=>{
+ if(!canEdit()||saving||conflict)return;
+ const d=e.detail||{},p=products.find(x=>x.id===d.id);if(!p)return;
+ const lots=window.FreshDeskRayon.dlcValue(d.lots);
+ if(!Array.isArray(d.lots)||lots.length!==d.lots.length){stockMessage(false,'Date ou quantité invalide.');return}
+ p.shelfDlc=lots;changed();notice('Suivi DLC enregistré. La réserve ne change pas.');
+});
 window.addEventListener('fle:rayon-refill',e=>{
  const d=e.detail||{};if(!canEdit()||saving||conflict){stockMessage(false,'Active la gestion et attends la synchronisation.');return}
  const p=products.find(p=>p.id===d.id),qty=Number(d.qty),fill=shelfValue(d.fill);
@@ -464,6 +478,8 @@ window.addEventListener('fle:restore-request',event=>{const snapshot=event.detai
     }
    }
    if(original&&!Object.prototype.hasOwnProperty.call(original,'shelfPlacement'))p.shelfPlacement=old.shelfPlacement||null;
+   if(original&&!Object.prototype.hasOwnProperty.call(original,'shelfDlc'))p.shelfDlc=old.shelfDlc||[];
+   if(original&&!Object.prototype.hasOwnProperty.call(original,'rayonFridgeFace'))p.rayonFridgeFace=old.rayonFridgeFace||null;
    if(original&&(!Object.prototype.hasOwnProperty.call(original,'shelfFill')||(original.shelfFill===null&&!original.shelfUpdatedAt))){p.shelfFill=old.shelfFill;p.shelfUpdatedAt=old.shelfUpdatedAt}
    return p;
   });
@@ -472,4 +488,4 @@ window.addEventListener('fle:restore-request',event=>{const snapshot=event.detai
  }});
 start();
 });
-</script><script src="freshdesk-v5.js?v=5.0.0" defer></script><script src="freshdesk-mobile.js?v=6.2.0" defer></script><script src="freshdesk-history.js?v=1.3.0" defer></script><script src="freshdesk-stock.js?v=1.2.3" defer></script><script src="freshdesk-insights.js?v=1.0.3" defer></script><script src="freshdesk-rayon.js?v=1.1.0" defer></script></body></html>
+</script><script src="freshdesk-v5.js?v=5.0.0" defer></script><script src="freshdesk-mobile.js?v=6.2.0" defer></script><script src="freshdesk-history.js?v=1.4.0" defer></script><script src="freshdesk-stock.js?v=1.2.3" defer></script><script src="freshdesk-insights.js?v=1.0.3" defer></script><script src="freshdesk-rayon.js?v=1.2.0" defer></script></body></html>
