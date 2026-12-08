@@ -143,3 +143,6 @@ Un frigo intégré à une des quatre faces (C proposée, modifiable via accès g
 
 ## Îlot V1.3 — emplacement du petit frigo
 D'après la photo, le petit meuble réfrigéré est dans le prolongement du grand côté fruits, à l'extrémité proche de la vitrine. Le plan affiche un bouton frigo distinct au bout de cette face, et non une face complète réfrigérée. Face B par défaut si aucun choix enregistré ; les configurations explicites et tous les emplacements de produits sont conservés. Les proportions restent indicatives.
+
+## Îlot V1.4 — interface visuelle
+Aperçu avec paniers nommés cliquables (jusqu'à six par grand côté, quatre par petit côté, deux au frigo), compteur des autres références, accès direct au détail complet par face. Étagères détaillées avec paniers illustrés, état de remplissage et réserve. Filtres rapides à remplir / à contrôler / tout afficher. Classes de couleur isolées pour éviter le conflit avec `.empty` du catalogue. Configuration du frigo repliable. Aucun changement de données ou de base.
