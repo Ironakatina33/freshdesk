@@ -194,7 +194,7 @@
   document.body.appendChild(dialog);
   document.querySelectorAll('[data-stock-open]').forEach(btn=>btn.addEventListener('click',()=>changeView(true)));
   // The core catalogue/order links have their own click handlers.
-  document.addEventListener('click',e=>{if(e.target.closest('[data-view]'))changeView(false)},true);
+  document.addEventListener('click',e=>{if(e.target.closest('[data-view],[data-rayon-open]'))changeView(false)},true);
   $('fleStockSearch').addEventListener('input',render);
   $('fleStockFilter').addEventListener('change',e=>{filter=e.target.value;render()});
   $('fleStockShelfFilter').addEventListener('change',render);

@@ -9,13 +9,13 @@
   // These buttons are not data-view controls; the original application
   // continues to own all state changes, including print and permissions.
   $('fleMobileSearch')?.addEventListener('click',()=>{
-   const input=document.body.classList.contains('fle-stock-mode')?$('fleStockSearch'):$('search');
+   const input=document.body.classList.contains('fle-rayon-mode')?$('fleRayonSearch'):document.body.classList.contains('fle-stock-mode')?$('fleStockSearch'):$('search');
    if(!input)return;
    input.scrollIntoView?.({block:'center',behavior:'auto'});
    input.focus({preventScroll:true});
   });
   $('fleMobilePrint')?.addEventListener('click',()=>{
-   if(document.body.classList.contains('fle-stock-mode')){
+   if(document.body.classList.contains('fle-stock-mode')||document.body.classList.contains('fle-rayon-mode')){
     const order=document.querySelector('.fle-mobile-nav [data-view="order"]');
     order?.click();
     requestAnimationFrame(()=>$('topPrint')?.click());
