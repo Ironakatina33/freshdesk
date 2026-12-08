@@ -2,16 +2,42 @@
 (function(root){
  const zones=[{id:"legumes",label:"Face A · Long côté",short:"Face A",hint:"Côté légumes (indicatif)",icon:"A"},{id:"fruits",label:"Face B · Long côté",short:"Face B",hint:"Côté opposé",icon:"B"},{id:"saison",label:"Face C · Petit côté",short:"Face C",hint:"Extrémité 1",icon:"C"},{id:"libre",label:"Face D · Petit côté",short:"Face D",hint:"Extrémité 2",icon:"D"}];
  const valid=v=>v&&typeof v==="object"&&[...zones.map(z=>z.id),"unplaced","fridge"].includes(v.zone)&&Number.isInteger(v.level)&&v.level>=1&&v.level<=3&&Number.isInteger(v.order)&&v.order>=0&&v.order<=3000;
- const normalize=v=>valid(v)?{zone:v.zone,level:v.level,order:v.order,...(Number.isInteger(v.slot)&&v.slot>=1&&v.slot<=3000?{slot:v.slot}:{})}:null;
+ const widthValue=v=>Number.isInteger(v)&&v>=1&&v<=12?v:1;
+ const normalize=v=>valid(v)?{zone:v.zone,level:v.level,order:v.order,...(Number.isInteger(v.slot)&&v.slot>=1&&v.slot<=3000?{slot:v.slot}:{}),...(widthValue(v.span)>1?{span:v.span}:{})}:null;
  function placements(products){const result=new Map(),groups=new Map();for(const p of products){const loc=normalize(p.shelfPlacement);if(loc){result.set(p.id,{...loc,suggested:false});continue}if(p.status==="paused"){result.set(p.id,{zone:"unplaced",level:1,order:0,suggested:true});continue}const z=p.category==="Légume"?"legumes":"fruits";if(!groups.has(z))groups.set(z,[]);groups.get(z).push(p)}
  for(const [zone,items] of groups){items.sort((a,b)=>a.name.localeCompare(b.name,"fr")||a.id.localeCompare(b.id));const capacity=Math.max(1,Math.ceil(items.length/3));items.forEach((p,i)=>result.set(p.id,{zone,level:Math.min(3,Math.floor(i/capacity)+1),order:1000+i,suggested:true}))}return result}
  function move(products,id,zone,level,beforeId=null){if(!products.some(p=>p.id===id)||!normalize({zone,level,order:0}))return null;const loc=placements(products),target=products.filter(p=>p.id!==id&&loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id)).map(p=>p.id);let i=beforeId?target.indexOf(beforeId):-1;if(i<0)i=target.length;target.splice(i,0,id);return target.map((id,order)=>({id,placement:{zone,level,order}}))}
  const slotZones=[...zones.map(z=>z.id),"fridge"];
  const layoutValue=v=>{const out={};if(v&&typeof v==="object")for(const z of slotZones)for(let l=1;l<=3;l++){let k=z+":"+l,n=v[k];if(Number.isInteger(n)&&n>=1&&n<=3000)out[k]=n}return out};
  const layout=products=>products.map(p=>layoutValue(p.rayonLayout)).find(v=>Object.keys(v).length)||{};
- function shelfSlots(products,zone,level){const loc=placements(products),entries=products.filter(p=>loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id));let slots=new Map(),rest=[];for(const p of entries){let n=loc.get(p.id).slot;if(n&&!slots.has(n))slots.set(n,p.id);else rest.push(p)}let n=1;for(const p of rest){while(slots.has(n))n++;slots.set(n,p.id)}const max=Math.max(0,...slots.keys()),base=zone==="legumes"||zone==="fruits"?6:3,saved=layout(products)[zone+":"+level];return {slots,capacity:Math.max(saved??Math.max(base,max+1),max),max,configured:saved!==undefined}}
- function slotMove(products,id,zone,level,slot){if(!products.some(p=>p.id===id)||!slotZones.includes(zone)||!Number.isInteger(level)||level<1||level>3||!Number.isInteger(slot)||slot<1||slot>3000)return null;const loc=placements(products),src=loc.get(id),dst=shelfSlots(products,zone,level);if(slot>dst.capacity)return null;const from=slotZones.includes(src.zone)?shelfSlots(products,src.zone,src.level):null;let sourceSlot=from?[...from.slots].find(([,v])=>v===id)?.[0]:null;const result=new Map();const write=(z,l,slots)=>{for(const [n,pid] of slots)result.set(pid,{id:pid,placement:{zone:z,level:l,order:n-1,slot:n}})};let displaced=dst.slots.get(slot);if(displaced===id)return [];const same=src.zone===zone&&src.level===level;if(same){dst.slots.delete(sourceSlot);if(displaced)dst.slots.set(sourceSlot,displaced);dst.slots.set(slot,id);write(zone,level,dst.slots)}else{if(from){from.slots.delete(sourceSlot);if(displaced)from.slots.set(sourceSlot,displaced);write(src.zone,src.level,from.slots)}else if(displaced)result.set(displaced,{id:displaced,placement:{zone:"unplaced",level:1,order:0}});dst.slots.set(slot,id);write(zone,level,dst.slots)}return [...result.values()]}
- function removeSlot(products,id){const src=placements(products).get(id);if(!src)return null;let result=[{id,placement:{zone:"unplaced",level:1,order:0}}];if(slotZones.includes(src.zone)){for(const [slot,pid] of shelfSlots(products,src.zone,src.level).slots)if(pid!==id)result.push({id:pid,placement:{zone:src.zone,level:src.level,order:slot-1,slot}})}return result}
+ function shelfSlots(products,zone,level){
+ const loc=placements(products),entries=products.filter(p=>loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id));
+ const slots=new Map(),occupied=new Map(),widths=new Map(),rest=[];
+ function fits(n,w){for(let i=n;i<n+w;i++)if(occupied.has(i))return false;return true}
+ function assign(p,n,w){slots.set(n,p.id);widths.set(p.id,w);for(let i=n;i<n+w;i++)occupied.set(i,p.id)}
+ for(const p of entries){const pos=loc.get(p.id),w=widthValue(pos.span);if(pos.slot&&fits(pos.slot,w))assign(p,pos.slot,w);else rest.push(p)}
+ for(const p of rest){let n=1,w=widthValue(loc.get(p.id).span);while(!fits(n,w))n++;assign(p,n,w)}
+ const max=Math.max(0,...occupied.keys()),base=zone==="legumes"||zone==="fruits"?6:3,saved=layout(products)[zone+":"+level];return {slots,occupied,widths,capacity:Math.max(saved??Math.max(base,max+1),max),max,configured:saved!==undefined}
+ }
+ function slotMove(products,id,zone,level,slot,span){
+ if(!products.some(p=>p.id===id)||!slotZones.includes(zone)||!Number.isInteger(level)||level<1||level>3||!Number.isInteger(slot)||slot<1||slot>3000)return null;
+ const loc=placements(products),src=loc.get(id),dst=shelfSlots(products,zone,level),same=src.zone===zone&&src.level===level,from=same?dst:slotZones.includes(src.zone)?shelfSlots(products,src.zone,src.level):null;
+ if(span!==undefined&&(!Number.isInteger(span)||span<1||span>12))return null;
+ const oldWidth=widthValue(src.span),w=span??oldWidth,sourceSlot=from?[...from.slots].find(([,v])=>v===id)?.[0]:null;
+ if(slot+w-1>dst.capacity)return null;
+ const blockers=new Set();for(let n=slot;n<slot+w;n++){const other=dst.occupied.get(n);if(other&&other!==id)blockers.add(other)}
+ const displaced=blockers.size===1?[...blockers][0]:null;
+ const result=new Map(),make=(id,z,l,n,w)=>({id,placement:{zone:z,level:l,order:n-1,slot:n,...(w>1?{span:w}:{})}});
+ if(blockers.size){
+ if(blockers.size!==1||!from||w!==oldWidth||dst.widths.get(displaced)!==w||dst.slots.get(slot)!==displaced||!sourceSlot)return null;
+ for(let n=sourceSlot;n<sourceSlot+w;n++){const other=from.occupied.get(n);if(other&&other!==id&&other!==displaced)return null;if(same&&n>=slot&&n<slot+w)return null}
+ }
+ const record=(z,l,plan)=>{for(const [n,pid] of plan.slots)if(pid!==id&&pid!==displaced)result.set(pid,make(pid,z,l,n,plan.widths.get(pid)))};
+ if(from&&!same)record(src.zone,src.level,from);record(zone,level,dst);
+ if(displaced)result.set(displaced,make(displaced,src.zone,src.level,sourceSlot,w));
+ result.set(id,make(id,zone,level,slot,w));return [...result.values()]
+ }
+ function removeSlot(products,id){const src=placements(products).get(id);if(!src)return null;let result=[{id,placement:{zone:"unplaced",level:1,order:0,...(widthValue(src.span)>1?{span:src.span}:{})}}];if(slotZones.includes(src.zone)){const plan=shelfSlots(products,src.zone,src.level);for(const [slot,pid] of plan.slots)if(pid!==id)result.push({id:pid,placement:{zone:src.zone,level:src.level,order:slot-1,slot,...(plan.widths.get(pid)>1?{span:plan.widths.get(pid)}:{})}})}return result}
  const faceValue=v=>zones.some(z=>z.id===v)?v:null;
  const fridgeFace=products=>products.map(p=>faceValue(p.rayonFridgeFace)).find(Boolean)||"fruits";
  const dateValue=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:null;
@@ -19,5 +45,5 @@
  function dateStatus(date,now=new Date()){const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);const diff=Math.round((Date.parse(date)-Date.parse(today))/86400000);return diff<0?"past":diff===0?"today":diff<=2?"soon":"later"}
  const fillLabel=v=>v===0?"Vide · 0 %":v===25?"Moins de 50 %":v===75?"50 à 99 %":v===100?"Plein · 100 %":"Non renseigné";
  const need=p=>p.shelfFill===0||p.shelfFill===25;
- root.FreshDeskRayon=Object.freeze({zones,normalize,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,shelfSlots,slotMove,removeSlot});
+ root.FreshDeskRayon=Object.freeze({zones,normalize,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,shelfSlots,slotMove,removeSlot,widthValue});
 })(typeof window!=="undefined"?window:globalThis);

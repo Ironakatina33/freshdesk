@@ -149,3 +149,6 @@ Aperçu avec paniers nommés cliquables (jusqu'à six par grand côté, quatre p
 
 ## Îlot V1.5 — vue de face et emplacements
 Cliquer une face masque le plan global et ouvre les trois étagères en vue de face. Chaque étagère a des emplacements numérotés fixes, visibles même vides, capacité modifiable (+/−), déplacement vers une case ou échange, retrait vers Non placés. Les anciennes positions sont projetées sans suppression; la première modification fixe les positions de l'étagère. Capacités partagées dans rayonLayout du catalogue existant, sauvegardes et historique local. Le filtre atténue les références hors recherche sans replier les emplacements. Une référence a un emplacement principal; DLC séparé. Aucun impact sur les stocks et commandes lors d'un déplacement. Les niveaux et capacités initiaux restent indicatifs.
+
+## Îlot V1.6 — largeur des produits
+Un produit occupe 1 à 12 cases adjacentes, largeur proportionnelle dans la vue de face. Les anciens emplacements valent une case. La largeur (`span` dans `shelfPlacement`) est sauvegardée avec les placements existants. Les cases occupées sont comptées individuellement; les chevauchements, dépassements et échanges de tailles incompatibles sont refusés. Réduire une largeur libère des cases sans changer les stocks. Unités de largeur relatives, pas des centimètres.
