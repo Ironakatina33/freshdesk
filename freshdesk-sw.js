@@ -1,11 +1,11 @@
 /* FreshDesk PWA V6 — cache only the static shell, never Supabase data. */
-const VERSION='freshdesk-portal-v1.7.0';
+const VERSION='freshdesk-portal-v2.0.0';
 const SHELL=[
  './','./index.html','./brand-fresh.svg','./manifest.webmanifest',
- './freshdesk-v5.css?v=5.4.0','./freshdesk-mobile.css?v=6.0.0','./freshdesk-mobile-v7.css?v=7.0.0','./freshdesk-mobile-v8.css?v=8.0.0','./freshdesk-mobile-v9.css?v=9.0.0','./freshdesk-stock.css?v=1.1.1','./freshdesk-insights.css?v=1.0.3','./freshdesk-history.js?v=1.5.0','./freshdesk-analytics-core.js?v=1.0.1','./freshdesk-stock.js?v=1.2.3','./freshdesk-insights.js?v=1.0.3',
- './freshdesk-v5.js?v=5.0.0','./freshdesk-mobile.js?v=6.2.0',
- './freshdesk-rayon-core.js?v=1.6.0','./freshdesk-rayon.js?v=1.6.0','./freshdesk-rayon.css?v=1.6.0',
- './config.js',
+ './freshdesk-v5.css?v=5.4.0','./freshdesk-mobile.css?v=6.0.0','./freshdesk-mobile-v7.css?v=7.0.0','./freshdesk-mobile-v8.css?v=8.0.0','./freshdesk-mobile-v9.css?v=9.0.0','./freshdesk-stock.css?v=1.1.1','./freshdesk-insights.css?v=1.0.3','./freshdesk-history.js?v=1.5.0','./freshdesk-analytics-core.js?v=1.0.1','./freshdesk-stock.js?v=1.2.4','./freshdesk-insights.js?v=1.0.3',
+ './freshdesk-v5.js?v=5.0.0','./freshdesk-mobile.js?v=6.3.0',
+ './freshdesk-rayon-core.js?v=1.7.0','./freshdesk-rayon.js?v=1.7.0','./freshdesk-rayon.css?v=1.7.0',
+ './freshdesk-polish.css?v=2.0.0','./config.js',
  './hub/index.html','./hub/preparation.html','./hub/logo-city.svg'
 ];
 self.addEventListener('install',event=>{
@@ -24,11 +24,12 @@ self.addEventListener('fetch',event=>{
  if(request.method!=='GET')return;
  const url=new URL(request.url);
  if(url.origin!==self.location.origin)return;
+ if(url.pathname.endsWith('/config.js')){event.respondWith(fetch(request,{cache:'no-cache'}).catch(()=>caches.match(request)));return}
  // The shell uses a network-first strategy to avoid outdated quantities.
  // All dynamic Supabase calls happen on a different origin and pass through.
  if(request.mode==='navigate'){
   const isPortal=url.pathname.startsWith('/hub/');
-  event.respondWith(fetch(request).then(response=>{
+  event.respondWith(fetch(request,{cache:'no-cache'}).then(response=>{
    if(response.ok){
     const cacheKey=isPortal?request:'./index.html';
     caches.open(VERSION).then(c=>c.put(cacheKey,response.clone())).catch(()=>{});

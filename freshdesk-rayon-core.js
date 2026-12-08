@@ -19,9 +19,9 @@
  for(const p of rest){let n=1,w=widthValue(loc.get(p.id).span);while(!fits(n,w))n++;assign(p,n,w)}
  const max=Math.max(0,...occupied.keys()),base=zone==="legumes"||zone==="fruits"?6:3,saved=layout(products)[zone+":"+level];return {slots,occupied,widths,capacity:Math.max(saved??Math.max(base,max+1),max),max,configured:saved!==undefined}
  }
- function slotMove(products,id,zone,level,slot,span){
+ function slotMove(products,id,zone,level,slot,span,prepared){
  if(!products.some(p=>p.id===id)||!slotZones.includes(zone)||!Number.isInteger(level)||level<1||level>3||!Number.isInteger(slot)||slot<1||slot>3000)return null;
- const loc=placements(products),src=loc.get(id),dst=shelfSlots(products,zone,level),same=src.zone===zone&&src.level===level,from=same?dst:slotZones.includes(src.zone)?shelfSlots(products,src.zone,src.level):null;
+ const loc=prepared?.loc||placements(products),src=loc.get(id),dst=prepared?.dst||shelfSlots(products,zone,level),same=src.zone===zone&&src.level===level,from=same?dst:slotZones.includes(src.zone)?(prepared?.from||shelfSlots(products,src.zone,src.level)):null;
  if(span!==undefined&&(!Number.isInteger(span)||span<1||span>12))return null;
  const oldWidth=widthValue(src.span),w=span??oldWidth,sourceSlot=from?[...from.slots].find(([,v])=>v===id)?.[0]:null;
  if(slot+w-1>dst.capacity)return null;
@@ -38,12 +38,15 @@
  result.set(id,make(id,zone,level,slot,w));return [...result.values()]
  }
  function removeSlot(products,id){const src=placements(products).get(id);if(!src)return null;let result=[{id,placement:{zone:"unplaced",level:1,order:0,...(widthValue(src.span)>1?{span:src.span}:{})}}];if(slotZones.includes(src.zone)){const plan=shelfSlots(products,src.zone,src.level);for(const [slot,pid] of plan.slots)if(pid!==id)result.push({id:pid,placement:{zone:src.zone,level:src.level,order:slot-1,slot,...(plan.widths.get(pid)>1?{span:plan.widths.get(pid)}:{})}})}return result}
+ function compatibleSlots(products,id,zone,level,span){const loc=placements(products),src=loc.get(id);if(!src||!slotZones.includes(zone))return [];const dst=shelfSlots(products,zone,level),from=slotZones.includes(src.zone)?shelfSlots(products,src.zone,src.level):null;return Array.from({length:dst.capacity},(_,i)=>!!slotMove(products,id,zone,level,i+1,span,{loc,dst,from}))}
  const faceValue=v=>zones.some(z=>z.id===v)?v:null;
  const fridgeFace=products=>products.map(p=>faceValue(p.rayonFridgeFace)).find(Boolean)||"fruits";
  const dateValue=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:null;
  const dlcValue=v=>Array.isArray(v)?v.slice(0,30).filter(x=>x&&dateValue(x.date)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=100000).map(x=>({date:x.date,qty:x.qty})).sort((a,b)=>a.date.localeCompare(b.date)):[];
  function dateStatus(date,now=new Date()){const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);const diff=Math.round((Date.parse(date)-Date.parse(today))/86400000);return diff<0?"past":diff===0?"today":diff<=2?"soon":"later"}
+ function productIcon(p){const n=String(p.name||'').toLowerCase();for(const [re,em] of [[/pomme de terre|pdt/,"🥔"],[/tomat|tmt/,"🍅"],[/banan/,"🍌"],[/pomme/,"🍎"],[/poire/,"🍐"],[/fraise/,"🍓"],[/raisin/,"🍇"],[/myrtille/,"🫐"],[/citron/,"🍋"],[/orange|clémentine|mandarine/,"🍊"],[/pastèque/,"🍉"],[/melon/,"🍈"],[/pêche|nectarine|abricot/,"🍑"],[/carotte/,"🥕"],[/avocat/,"🥑"],[/poivron/,"🫑"],[/oignon/,"🧅"],[/brocoli/,"🥦"],[/champignon/,"🍄"],[/kiwi/,"🥝"],[/ananas/,"🍍"]])if(re.test(n))return em;return p.category==="Fruit"?"🍎":"🥬"}
+ const searchText=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").trim();
  const fillLabel=v=>v===0?"Vide · 0 %":v===25?"Moins de 50 %":v===75?"50 à 99 %":v===100?"Plein · 100 %":"Non renseigné";
  const need=p=>p.shelfFill===0||p.shelfFill===25;
- root.FreshDeskRayon=Object.freeze({zones,normalize,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,shelfSlots,slotMove,removeSlot,widthValue});
+ root.FreshDeskRayon=Object.freeze({zones,normalize,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,shelfSlots,slotMove,removeSlot,widthValue,productIcon,searchText,compatibleSlots});
 })(typeof window!=="undefined"?window:globalThis);

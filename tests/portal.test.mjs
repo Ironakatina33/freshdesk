@@ -27,7 +27,7 @@ test('FreshDesk keeps its main catalogue while linking to its own portal',()=>{
  const html=read('index.html');
  assert.ok(html.includes('id="productRows"'));
  assert.ok(html.includes('id="printSheet"'));
- assert.equal((html.match(/href="\/hub\/"/g)||[]).length,2);
+ assert.equal((html.match(/href="\/hub\/"/g)||[]).length,3); // sidebar, header, mobile tools
  const sw=read('freshdesk-sw.js');
  assert.match(sw,/\.\/hub\/index\.html/);
  assert.match(sw,/\.\/hub\/preparation\.html/);

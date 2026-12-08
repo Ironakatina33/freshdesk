@@ -1,0 +1,26 @@
+name: FreshDesk — Browser smoke
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    permissions: {contents: read}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - name: Install pinned browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Test desktop and mobile in an isolated local fixture
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 > /tmp/freshdesk-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
+          node tests/browser-smoke.mjs

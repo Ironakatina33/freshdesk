@@ -5,17 +5,22 @@
  'use strict';
  const $=id=>document.getElementById(id);
  const mobile=()=>window.matchMedia('(max-width:700px)').matches;
+ const closeMore=()=>$('fleMoreDialog')?.close();
  function init(){
+  $('fleMobileMore')?.addEventListener('click',()=>{$('fleMoreDialog')?.showModal()});
+  $('fleMoreClose')?.addEventListener('click',closeMore);
+  $('fleMoreDialog')?.addEventListener('click',e=>{if(e.target===$('fleMoreDialog'))closeMore()});
+  document.querySelectorAll('[data-mobile-proxy]').forEach(b=>b.addEventListener('click',()=>{const target=$(b.dataset.mobileProxy);closeMore();if(target?.disabled){$('adminBtn')?.click();return}target?.click()}));
   // These buttons are not data-view controls; the original application
   // continues to own all state changes, including print and permissions.
   $('fleMobileSearch')?.addEventListener('click',()=>{
-   const input=document.body.classList.contains('fle-rayon-mode')?$('fleRayonSearch'):document.body.classList.contains('fle-stock-mode')?$('fleStockSearch'):$('search');
+   closeMore();const input=document.body?.classList.contains('fle-rayon-mode')?$('fleRayonSearch'):document.body?.classList.contains('fle-stock-mode')?$('fleStockSearch'):$('search');
    if(!input)return;
    input.scrollIntoView?.({block:'center',behavior:'auto'});
    input.focus({preventScroll:true});
   });
   $('fleMobilePrint')?.addEventListener('click',()=>{
-   if(document.body.classList.contains('fle-stock-mode')||document.body.classList.contains('fle-rayon-mode')){
+   closeMore();if(document.body?.classList.contains('fle-stock-mode')||document.body?.classList.contains('fle-rayon-mode')){
     const order=document.querySelector('.fle-mobile-nav [data-view="order"]');
     order?.click();
     requestAnimationFrame(()=>$('topPrint')?.click());

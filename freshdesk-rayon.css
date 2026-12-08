@@ -38,3 +38,6 @@ html[data-fle-theme=dark] :is(.rayon-panel,.rayon-dialog){--r-bg:#172d26;--r-sof
 
 /* V1.6 — proportional product facings. */
 @media screen{.elevation-slots{--slot-unit:116px;--slot-gap:7px;gap:var(--slot-gap)}.elevation-slot{--slot-span:1;flex:0 0 calc(var(--slot-unit) * var(--slot-span) + var(--slot-gap) * (var(--slot-span) - 1));width:calc(var(--slot-unit) * var(--slot-span) + var(--slot-gap) * (var(--slot-span) - 1))}.elevation-slot .rayon-basket{grid-template-columns:repeat(auto-fit,minmax(25px,1fr))}.slot-width-label{font-size:11px;color:var(--r-muted);font-weight:700}.slot-number{white-space:nowrap}@media(max-width:450px){.elevation-slots{--slot-unit:102px}}}
+
+/* UI v1.7: more predictable scrolling in the focused shelf. */
+@media screen{.elevation-scroll{touch-action:auto;overscroll-behavior-y:auto;scrollbar-width:thin}.elevation-scroll:focus-visible{outline:2px solid #6ab88b;outline-offset:2px}.rayon-board:empty{display:none}}

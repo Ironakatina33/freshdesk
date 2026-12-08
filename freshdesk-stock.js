@@ -69,8 +69,9 @@
    cancel.disabled=state.saving||state.conflict;
   }
   $('fleStockManageHint').hidden=!state.server||state.admin;
-  const q=$('fleStockSearch').value.trim().toLocaleLowerCase('fr'),shelf=$('fleStockShelfFilter').value;
-  const items=products.filter(p=>(!q||(p.name+' '+p.category+' '+p.note).toLocaleLowerCase('fr').includes(q))) 
+  if(!open)return;
+  const q=window.FreshDeskRayon.searchText($('fleStockSearch').value),shelf=$('fleStockShelfFilter').value;
+  const items=products.filter(p=>(!q||window.FreshDeskRayon.searchText(p.name+' '+p.category+' '+p.note).includes(q))) 
     .filter(p=>filter==='low'?low(p):filter==='unknown'?!known(p):filter==='ordered'?p.qty>0:true)
     .filter(p=>shelfMatch(p,shelf))
     .sort((a,b)=>a.category.localeCompare(b.category,'fr')||a.name.localeCompare(b.name,'fr'));

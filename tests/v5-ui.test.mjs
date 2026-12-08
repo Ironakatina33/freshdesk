@@ -36,7 +36,7 @@ test('V5 design and night theme are versioned and accessible',()=>{
  assert.match(css,/\.product-table tbody tr:hover/);
  assert.match(js,/freshdesk\.theme\.v5/);
  assert.match(js,/search/);
- assert.match(html,/https:\/\/city-ornano\.fr\//);
+ assert.match(html,/href="\/hub\/"[^>]*>[^<]*Hub/i);
 });
 test('V5 theme toggle is local-only (no API or order writes)',()=>{
  const code=read('freshdesk-v5.js');

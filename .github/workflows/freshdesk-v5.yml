@@ -21,8 +21,10 @@ jobs:
           node --check freshdesk-analytics-core.js
           node --check freshdesk-insights.js
           node --check freshdesk-sw.js
+          node --check freshdesk-rayon-core.js
+          node --check freshdesk-rayon.js
       - name: Run UI and integration-contract tests
-        run: node --test tests/v5-ui.test.mjs tests/portal.test.mjs
+        run: node --test tests/*.test.mjs
       - name: Verify Supabase configuration and static assets
         run: |
           test -s config.js

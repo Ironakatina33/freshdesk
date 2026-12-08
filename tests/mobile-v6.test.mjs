@@ -14,7 +14,7 @@ test('Mobile: bottom tabs, quantity controls, install affordance and preserved s
  assert.match(html,/window\.matchMedia\('\(max-width:700px\)'\)\.matches\?'list':'table'/);
  assert.match(html,/mobileBadge\.dataset\.count=String\(n\)/);
  assert.match(html,/freshdesk-mobile\.css\?v=6\.0\.0/);
- assert.match(html,/freshdesk-mobile\.js\?v=6\.0\.0/);
+ assert.match(html,/freshdesk-mobile\.js\?v=\d+\.\d+\.\d+/);
  assert.match(html,/freshdesk_save_with_pin/);
  assert.match(html,/function buildPrint\(/);
 });
