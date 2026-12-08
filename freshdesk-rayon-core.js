@@ -1,6 +1,6 @@
 /* Shared planogram rules: no independent storage. */
 (function(root){
- const zones=[{id:"fruits",label:"Fruits",icon:"🍎"},{id:"legumes",label:"Légumes",icon:"🥬"},{id:"saison",label:"Saison & offres",icon:"✳"},{id:"libre",label:"Meuble complémentaire",icon:"▦"}];
+ const zones=[{id:"legumes",label:"Face A · Long côté",short:"Face A",hint:"Côté légumes (indicatif)",icon:"A"},{id:"fruits",label:"Face B · Long côté",short:"Face B",hint:"Côté opposé",icon:"B"},{id:"saison",label:"Face C · Petit côté",short:"Face C",hint:"Extrémité 1",icon:"C"},{id:"libre",label:"Face D · Petit côté",short:"Face D",hint:"Extrémité 2",icon:"D"}];
  const valid=v=>v&&typeof v==="object"&&[...zones.map(z=>z.id),"unplaced"].includes(v.zone)&&Number.isInteger(v.level)&&v.level>=1&&v.level<=3&&Number.isInteger(v.order)&&v.order>=0&&v.order<=3000;
  const normalize=v=>valid(v)?{zone:v.zone,level:v.level,order:v.order}:null;
  function placements(products){const result=new Map(),groups=new Map();for(const p of products){const loc=normalize(p.shelfPlacement);if(loc){result.set(p.id,{...loc,suggested:false});continue}if(p.status==="paused"){result.set(p.id,{zone:"unplaced",level:1,order:0,suggested:true});continue}const z=p.category==="Légume"?"legumes":"fruits";if(!groups.has(z))groups.set(z,[]);groups.get(z).push(p)}
