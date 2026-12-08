@@ -146,3 +146,6 @@ D'après la photo, le petit meuble réfrigéré est dans le prolongement du gran
 
 ## Îlot V1.4 — interface visuelle
 Aperçu avec paniers nommés cliquables (jusqu'à six par grand côté, quatre par petit côté, deux au frigo), compteur des autres références, accès direct au détail complet par face. Étagères détaillées avec paniers illustrés, état de remplissage et réserve. Filtres rapides à remplir / à contrôler / tout afficher. Classes de couleur isolées pour éviter le conflit avec `.empty` du catalogue. Configuration du frigo repliable. Aucun changement de données ou de base.
+
+## Îlot V1.5 — vue de face et emplacements
+Cliquer une face masque le plan global et ouvre les trois étagères en vue de face. Chaque étagère a des emplacements numérotés fixes, visibles même vides, capacité modifiable (+/−), déplacement vers une case ou échange, retrait vers Non placés. Les anciennes positions sont projetées sans suppression; la première modification fixe les positions de l'étagère. Capacités partagées dans rayonLayout du catalogue existant, sauvegardes et historique local. Le filtre atténue les références hors recherche sans replier les emplacements. Une référence a un emplacement principal; DLC séparé. Aucun impact sur les stocks et commandes lors d'un déplacement. Les niveaux et capacités initiaux restent indicatifs.

@@ -15,6 +15,7 @@
   shelfFill:[0,25,75,100].includes(p.shelfFill)?p.shelfFill:null,
   shelfUpdatedAt:typeof p.shelfUpdatedAt==='string'?p.shelfUpdatedAt:null,
   ...(Object.prototype.hasOwnProperty.call(p,'shelfPlacement')?{shelfPlacement:window.FreshDeskRayon.normalize(p.shelfPlacement)}:{}),
+  ...(Object.prototype.hasOwnProperty.call(p,'rayonLayout')?{rayonLayout:window.FreshDeskRayon.layoutValue(p.rayonLayout)}:{}),
   ...(Object.prototype.hasOwnProperty.call(p,'shelfDlc')?{shelfDlc:window.FreshDeskRayon.dlcValue(p.shelfDlc)}:{}),
   ...(Object.prototype.hasOwnProperty.call(p,'rayonFridgeFace')?{rayonFridgeFace:window.FreshDeskRayon.faceValue(p.rayonFridgeFace)}:{}),
   // Compact evidence of stats changes; full ledger is stored with the shared catalogue.
@@ -65,6 +66,7 @@
    if(JSON.stringify(before.shelfPlacement??null)!==JSON.stringify(after.shelfPlacement??null))parts.push('Emplacement du rayon modifié');
    if(JSON.stringify(before.shelfDlc||[])!==JSON.stringify(after.shelfDlc||[]))parts.push('Suivi DLC modifié');
    if((before.rayonFridgeFace||null)!==(after.rayonFridgeFace||null))parts.push('Face du frigo modifiée');
+   if(JSON.stringify(before.rayonLayout||{})!==JSON.stringify(after.rayonLayout||{}))parts.push('Capacité des étagères modifiée');
    if(before.name!==after.name)parts.push('Nom : '+before.name+' → '+after.name);
    if(before.category!==after.category)parts.push('Catégorie modifiée');
    if(before.unit!==after.unit)parts.push('Unité : '+before.unit+' → '+after.unit);
