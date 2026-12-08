@@ -140,3 +140,6 @@ Le plan représente un seul îlot rectangulaire vu du dessus. Faces A et B = lon
 
 ## Îlot avec frigo intégré — V1.2
 Un frigo intégré à une des quatre faces (C proposée, modifiable via accès gestion). Le catalogue peut affecter les produits à la zone fraîche, avec trois niveaux indicatifs. La zone DLC est un suivi secondaire par référence, avec date et quantité en unités physiques, sans déduire le stock ni déplacer l’emplacement principal. Les dates proches, du jour et dépassées sont signalées. Les champs sont conservés dans le catalogue versionné existant, les sauvegardes et l'historique local. Aucun produit ni stock fictif créé. Les observations et dates doivent être vérifiées sur les produits.
+
+## Îlot V1.3 — emplacement du petit frigo
+D'après la photo, le petit meuble réfrigéré est dans le prolongement du grand côté fruits, à l'extrémité proche de la vitrine. Le plan affiche un bouton frigo distinct au bout de cette face, et non une face complète réfrigérée. Face B par défaut si aucun choix enregistré ; les configurations explicites et tous les emplacements de produits sont conservés. Les proportions restent indicatives.

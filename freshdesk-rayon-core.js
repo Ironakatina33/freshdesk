@@ -7,7 +7,7 @@
  for(const [zone,items] of groups){items.sort((a,b)=>a.name.localeCompare(b.name,"fr")||a.id.localeCompare(b.id));const capacity=Math.max(1,Math.ceil(items.length/3));items.forEach((p,i)=>result.set(p.id,{zone,level:Math.min(3,Math.floor(i/capacity)+1),order:1000+i,suggested:true}))}return result}
  function move(products,id,zone,level,beforeId=null){if(!products.some(p=>p.id===id)||!normalize({zone,level,order:0}))return null;const loc=placements(products),target=products.filter(p=>p.id!==id&&loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id)).map(p=>p.id);let i=beforeId?target.indexOf(beforeId):-1;if(i<0)i=target.length;target.splice(i,0,id);return target.map((id,order)=>({id,placement:{zone,level,order}}))}
  const faceValue=v=>zones.some(z=>z.id===v)?v:null;
- const fridgeFace=products=>products.map(p=>faceValue(p.rayonFridgeFace)).find(Boolean)||"saison";
+ const fridgeFace=products=>products.map(p=>faceValue(p.rayonFridgeFace)).find(Boolean)||"fruits";
  const dateValue=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:null;
  const dlcValue=v=>Array.isArray(v)?v.slice(0,30).filter(x=>x&&dateValue(x.date)&&Number.isSafeInteger(x.qty)&&x.qty>0&&x.qty<=100000).map(x=>({date:x.date,qty:x.qty})).sort((a,b)=>a.date.localeCompare(b.date)):[];
  function dateStatus(date,now=new Date()){const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"}).format(now);const diff=Math.round((Date.parse(date)-Date.parse(today))/86400000);return diff<0?"past":diff===0?"today":diff<=2?"soon":"later"}
