@@ -9,7 +9,7 @@ try{
   const page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   // Local fixture only, no production database access.
-  await page.route('**/*',route=>{const url=route.request().url();if(!url.startsWith(base+'/'))return route.abort();if(url.endsWith('/config.js'))return route.fulfill({contentType:'application/javascript',body:'window.FRESHDESK_CONFIG={};'});return route.continue()});
+  await page.route('**/*',route=>{const url=route.request().url();if(url==='https://planning.city-ornano.fr/api/hub/accounts/access')return route.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':base,'Access-Control-Allow-Credentials':'true'},body:JSON.stringify({authenticated:true})});if(!url.startsWith(base+'/'))return route.abort();if(url.endsWith('/config.js'))return route.fulfill({contentType:'application/javascript',body:'window.FRESHDESK_CONFIG={};'});return route.continue()});
   await page.goto(base+'/',{waitUntil:'domcontentloaded'});
   await page.locator('#resultCount').waitFor();
   await page.waitForFunction(()=>document.querySelector('#syncTitle')?.textContent==='Mode local');

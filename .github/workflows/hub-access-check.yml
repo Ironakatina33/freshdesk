@@ -1,0 +1,27 @@
+name: Vérifier FreshDesk
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check hub-gate.js && node --check freshdesk-sw.js
+      - name: Vérifier les scripts intégrés
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          for (const path of ['index.html','hub/index.html','hub/preparation.html']) {
+            const html=fs.readFileSync(path,'utf8');
+            assert.ok(html.includes('data-hub-access="checking"'));
+            assert.ok(html.includes('hub-gate.js?v=1'));
+            for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) if(m[1].trim())new vm.Script(m[1],{filename:path});
+          }
+          JS
