@@ -83,7 +83,32 @@ try{
   assert.equal(await rows.count(),1);
   assert.match(await rows.innerText(),/Courgette/);
   await check('filtered stock');
-  await page.locator(nav+' [data-rayon-open]').click();await page.locator('#rayonIsland').waitFor({state:'visible'});await check('island');
+  await page.locator(nav+' [data-rayon-open]').click();
+  const whole=page.locator('.whole-rayon');
+  await whole.waitFor({state:'visible'});
+  assert.equal(await whole.locator('.whole-shelf').count(),15);
+  assert.equal(await whole.locator('[data-facing]').count(),4);
+  assert.equal(await whole.locator('[data-overview-zone=unplaced] .on-hold').count(),2);
+  assert.equal(await whole.locator('.elevation-scroll').count(),0);
+  assert.ok(await whole.locator('.whole-cells').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1)));
+  assert.ok(await whole.locator('.whole-tile').evaluateAll(tiles=>tiles.every(t=>t.clientHeight>=44&&t.scrollWidth<=t.clientWidth+1)));
+  await check('all shelves');
+  await page.locator('[data-jump=fruits]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-jump=fruits]').hasAttribute('aria-current'));
+  assert.ok(await whole.locator('[data-overview-zone=fruits]').evaluate(s=>s.getBoundingClientRect().top>=document.querySelector('#rayonSticky').getBoundingClientRect().bottom-1));
+  assert.equal(await whole.locator('.whole-shelf').count(),15);
+  await page.locator('[data-jump=legumes]').click();
+  await page.locator('#fleRayonSearch').fill('courgette');
+  await page.locator('#rayonBoard .locate').click();
+  assert.match(await whole.locator('.targeted').innerText(),/Courgette/);
+  await page.locator('#rayonFocusBack').click();
+  assert.equal(await page.locator('#fleRayonSearch').inputValue(),'courgette');
+  await page.locator('#rayonShowAll').click();
+  await whole.locator('[data-overview-zone=fruits] .whole-detail').click();
+  await page.locator('#rayonFocusBack').click();
+  assert.ok(await whole.isVisible());
+  await page.locator('#rayonShowPlan').click();
+  await page.locator('#rayonIsland').waitFor({state:'visible'});await check('island');
   assert.equal(await page.locator('#rayonPriorities .refill .rayon-result').count(),0);
   const waiting=page.locator('#rayonPriorities .blocked .rayon-result');
   assert.equal(await waiting.count(),1);
@@ -92,7 +117,7 @@ try{
   await page.locator('#rayonFilterToggle').click();
   await page.locator('#rayonFilter').selectOption('blocked');
   assert.equal(await page.locator('#rayonBoard .rayon-result').count(),1);
-  await page.locator('#rayonShowAll').click();
+  await page.locator('#rayonShowPlan').click();
   await page.locator('#fleRayonSearch').fill('courgette');
   await page.locator('#rayonOverview').waitFor({state:'hidden'});
   assert.equal(await page.locator('#rayonBoard .rayon-product').count(),1);
@@ -101,7 +126,7 @@ try{
   assert.match(await page.locator('.targeted').innerText(),/Courgette/);
   await page.locator('#rayonFocusBack').click();
   assert.equal(await page.locator('#fleRayonSearch').inputValue(),'courgette');
-  await page.locator('#rayonShowAll').click();
+  await page.locator('#rayonShowPlan').click();
   assert.equal(await page.locator('#rayonIsland .mini-row').count(),12);
   assert.ok(await page.locator('#rayonIsland').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await page.locator('#rayonIsland .island-face-head').first().click();await page.locator('.rayon-elevation').waitFor({state:'visible'});assert.equal(await page.locator('.elevation-shelf').count(),3);
@@ -122,6 +147,11 @@ try{
   await check('second position');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator(nav+' [data-rayon-open]').click();
+  assert.equal(await whole.locator('[data-shelf-level="4"] [data-occurrence]').count(),2);
+  await whole.locator('[data-occurrence="1"]').click();
+  await page.locator('#rayon-details-placement .locate').click();
+  assert.equal(await whole.locator('.targeted').getAttribute('data-occurrence'),'2');
+  await page.locator('#rayonShowPlan').click();
   await page.locator('#rayonIsland .island-face-head').first().click();
   assert.equal(await page.locator('.elevation-shelf').count(),4);
   assert.match(await extra.innerText(),/5 Colis en réserve/);
@@ -184,7 +214,7 @@ try{
   await page.locator('#rayonFocusBack').click();
   assert.match(await locations.nth(1).innerText(),/Face B · Étagère 2 · Case 6/);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).filter(p=>p.name==='Courgette'&&p.stock===5&&p.secondPlacement?.slot===6).length),1);
-  await page.locator('#rayonShowAll').click();
+  await page.locator('#rayonShowPlan').click();
   await page.locator('#rayonIsland').waitFor({state:'visible'});await page.locator('#islandFridge').click();await page.locator('.dlc-module').waitFor({state:'visible'});await check('fridge');
   assert.equal(await page.locator('.elevation-shelf').count(),3);
   await page.locator('#rayonAddShelf').click();
@@ -192,7 +222,17 @@ try{
   page.once('dialog',dialog=>dialog.accept());
   await extra.locator('.rayon-remove-shelf').click();
   assert.equal(await page.locator('.elevation-shelf').count(),3);
+  // The simplified grid also supports moves without entering a horizontal shelf.
+  await page.locator(nav+' [data-rayon-open]').click();
+  await whole.locator('[data-overview-zone=fruits] [data-occurrence="2"]').click();
+  await page.locator('#rayonPlaceVisually').click();
+  await page.locator('[data-jump=libre]').click();
+  await whole.locator('[data-overview-zone=libre] .eligible').first().click();
+  assert.equal(await whole.locator('[data-overview-zone=libre] .targeted').getAttribute('data-occurrence'),'2');
+  assert.equal(await whole.locator('[data-overview-zone=legumes] [data-occurrence="1"]').count(),1);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).filter(p=>p.name==='Courgette'&&p.stock===5&&p.secondPlacement?.zone==='libre').length),1);
+  await check('whole grid touch placement');
   await page.locator(nav+' [data-view=order]').click();await page.locator('#viewTitle').waitFor({state:'visible'});assert.equal(await page.locator('#viewTitle').textContent(),'Ma commande');await check('order');
-  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
+  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, all shelves, shortcuts, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
  }
 }finally{await browser.close()}

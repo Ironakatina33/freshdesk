@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id),R=()=>window.FreshDeskRayon,E=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e},button=(txt,fn,cls="")=>{let b=E("button",cls,txt);b.type="button";b.onclick=fn;return b},fire=(name,detail)=>window.dispatchEvent(new CustomEvent(name,{detail}));
-let state={products:[],server:false,admin:false,saving:false,conflict:false},open=false,selected=null,drag=null,mode="all",zoneFilter="all",onlyActive=true,dialog,focusFace=false;const shelfScroll=new Map();let framePending=false;
+let state={products:[],server:false,admin:false,saving:false,conflict:false},open=false,selected=null,drag=null,mode="all",zoneFilter="all",onlyActive=false,mapMode=false,dialog,focusFace=false;const shelfScroll=new Map();let framePending=false;
 let facingIndex=new Map();
 const find=id=>facingIndex.get(id);
 const referenceId=p=>p.secondaryOf||p.id;
@@ -32,7 +32,8 @@ function changeShelf(zone,action,last){
  fire("fle:rayon-shelf",{zone,action,last});
  const count=R().levelCount(state.products,zone);
  if(count===last)return;
- const shelf=$("rayonBoard").querySelector('[data-shelf-level="'+count+'"]');
+ const root=currentGrid()?.querySelector('[data-overview-zone="'+zone+'"]')||$("rayonBoard");
+ const shelf=root.querySelector('[data-shelf-level="'+count+'"]');
  if(!shelf)return;
  shelf.focus({preventScroll:true});
  shelf.scrollIntoView({block:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
@@ -40,7 +41,15 @@ function changeShelf(zone,action,last){
 const fridgeZone={id:"fridge",label:"Frigo intégré · Produits frais",icon:"❄"};
 function productArt(p){let node=E("span","crate-icon");node.innerHTML=window.FreshUI.art(p);return node}
 function fillClass(v){return v===0?"rf-empty":v===25?"rf-low":v===75?"rf-mid":v===100?"rf-full":"rf-unknown"}
-function changeView(next){open=next;document.body.classList.toggle("fle-rayon-mode",open);document.querySelectorAll("[data-rayon-open]").forEach(b=>b.classList.toggle("active",open));if(open){document.querySelectorAll("[data-view],[data-stock-open]").forEach(b=>b.classList.remove("active"));render()}}
+function changeView(next){
+ open=next;
+ document.body.classList.toggle("fle-rayon-mode",open);
+ document.querySelectorAll("[data-rayon-open]").forEach(b=>b.classList.toggle("active",open));
+ if(open){
+  document.querySelectorAll("[data-view],[data-stock-open]").forEach(b=>b.classList.remove("active"));
+  resetFilters();
+ }
+}
 let plan,placing=null,highlight=null,returnTo=null,queryHits=[],hitIndex=-1;
 const zones=()=>[...R().zones,fridgeZone];
 const zoneName=id=>id==="fridge"?"Frigo":R().zones.find(z=>z.id===id)?.short||"Non placé";
@@ -60,7 +69,7 @@ function iconButton(name,label,fn,cls=""){
  const b=button("",fn,cls);
  b.title=label;b.setAttribute("aria-label",label);b.append(symbol(name));return b;
 }
-const currentView=()=>({zone:zoneFilter,mode,q:$("fleRayonSearch").value,scroll:window.scrollY,highlight});
+const currentView=()=>({zone:zoneFilter,mode,mapMode,q:$("fleRayonSearch").value,scroll:window.scrollY,highlight});
 function setMode(value){
  mode=value;$("rayonFilter").value=value;
 }
@@ -79,17 +88,20 @@ function chooseFace(id,scroll=false){
   }else if(focusFace&&query()&&queryHits.length)showHit(1);
  }
 }
-function showPlan(){
+function showHome(map=false){
+ mapMode=map;
  returnTo=null;placing=null;
  $("fleRayonSearch").value="";setMode("all");chooseFace("all",true);
 }
 function restoreView(saved){
- if(!saved){showPlan();return}
+ if(!saved){showHome(mapMode);return}
+ mapMode=saved.mapMode;
  $("fleRayonSearch").value=saved.q;setMode(saved.mode);chooseFace(saved.zone);
  if(saved.highlight)reveal(saved.highlight,false);
  window.scrollTo({top:saved.scroll,behavior:"instant"});
 }
 function reveal(id,scroll=true){
+ if(currentGrid()){highlightGrid(id,scroll);return}
  const loc=plan.locations.get(id);
  if(!loc||loc.zone!==zoneFilter)return;
  const row=$("rayonBoard").querySelector('[data-shelf-level="'+loc.level+'"]');
@@ -108,13 +120,15 @@ function reveal(id,scroll=true){
 function locate(id){
  const pos=plan.locations.get(id);
  if(!pos||pos.zone==="unplaced"){details(id);return}
+ if(currentGrid()){highlightGrid(id);return}
  if(!focusFace)returnTo=currentView();
- $("fleRayonSearch").value="";setMode("all");chooseFace(pos.zone,true);reveal(id);
+ const zone=!focusFace&&!mapMode?"all":pos.zone;
+ $("fleRayonSearch").value="";setMode("all");chooseFace(zone,true);reveal(id);
 }
 function matches(p,loc,q){
  if(onlyActive&&p.status!=="active")return false;
  if(q&&!R().searchText([p.name,p.category,p.note].join(" ")).includes(q))return false;
- if(mode==="low")return R().need(p);
+ if(mode==="low")return p.status==="active"&&R().need(p);
  if(mode==="refill")return canRefill(p);
  if(mode==="blocked")return blockedRefill(p);
  if(mode==="empty")return p.shelfFill===0;
@@ -206,7 +220,7 @@ function makeStrip(level){
  const strip=E("span","mini-row");strip.setAttribute("aria-hidden","true");strip.style.setProperty("--cells",level.capacity);
  for(const [slot,id] of level.slots){
   const p=find(id);if(!p)continue;
-  const cell=E("i",p.status==="paused"&&onlyActive?"rf-paused":fillClass(p.shelfFill));
+  const cell=E("i",p.status==="paused"?"rf-paused":fillClass(p.shelfFill));
   cell.style.gridColumn=slot+" / span "+level.widths.get(id);strip.append(cell);
  }
  return strip;
@@ -222,7 +236,7 @@ function openFace(id){
 function faceButton(zone,items){
  const b=button("",()=>openFace(zone.id),"island-face-head");
  b.dataset.zone=zone.id;
- const low=countRefs(items.filter(R().need)),refs=countRefs(items);
+ const low=countRefs(items.filter(p=>p.status==="active"&&R().need(p))),refs=countRefs(items);
  const head=E("span","face-label");
  head.append(E("strong","",zone.short),symbol("next"));
  const art=E("span","face-fruit");art.setAttribute("aria-hidden","true");
@@ -242,6 +256,183 @@ function faceButton(zone,items){
  b.setAttribute("aria-label",zone.short+side+" · "+refs+" références · "+low+" à remplir. Ouvrir les étagères");
  return b;
 }
+// The whole store is one vertical page. A shortcut scrolls to a section,
+// never filtering the other faces out. The detailed plan remains optional.
+const currentGrid=()=>$("rayonBoard").querySelector(".whole-rayon");
+const summaryFill=v=>v===100?"Plein":v===75?"50–99 %":v===25?"< 50 %":v===0?"Vide":"À vérifier";
+const sectionTop=()=>document.querySelector(".top").offsetHeight+$("rayonSticky").offsetHeight+6;
+function jumpTo(node,focus=true){
+ if(!node)return;
+ if(focus)node.focus({preventScroll:true});
+ const top=node.getBoundingClientRect().top+window.scrollY-sectionTop();
+ window.scrollTo({top:Math.max(0,top),behavior:"instant"});
+}
+let jumpFrame=0,lastJump=null;
+function refreshShortcuts(){
+ if(jumpFrame||!open||$("rayonShortcuts").hidden)return;
+ jumpFrame=requestAnimationFrame(()=>{
+  jumpFrame=0;
+  if(!open||!currentGrid())return;
+  const edge=sectionTop()+12;
+  const heads=[...currentGrid().children];
+  const end=scrollY+innerHeight>=document.documentElement.scrollHeight-3;
+  if(lastJump&&(lastJump.y!==scrollY||!lastJump.section.isConnected))lastJump=null;
+  const current=lastJump?.section||(end?heads.at(-1):heads.filter(n=>n.getBoundingClientRect().top<=edge).at(-1)||heads[0]);
+  for(const b of $("rayonShortcuts").children){
+   if(b.dataset.jump===current?.dataset.overviewZone)b.setAttribute("aria-current","location");
+   else b.removeAttribute("aria-current");
+  }
+ });
+}
+function jumpZone(zone){
+ closeFilters();
+ const section=$("rayonBoard").querySelector('[data-overview-zone="'+zone+'"]');
+ if(!section)return;
+ if(zone==="legumes"){
+  section.focus({preventScroll:true});window.scrollTo({top:0,behavior:"instant"});
+ }else jumpTo(section);
+ lastJump={section,y:scrollY};
+ refreshShortcuts();
+}
+function highlightGrid(id,scroll=true){
+ const grid=currentGrid();
+ if(!grid)return;
+ const tile=[...grid.querySelectorAll("[data-facing]")].find(el=>el.dataset.facing===id);
+ if(!tile)return;
+ highlight=id;
+ grid.querySelectorAll(".targeted").forEach(el=>el.classList.remove("targeted"));
+ tile.classList.add("targeted");
+ if(scroll){
+  const row=tile.closest(".whole-shelf")||tile;
+  const near=tile.getBoundingClientRect().bottom-row.getBoundingClientRect().top<innerHeight-sectionTop()-110;
+  jumpTo(near?row:tile,false);
+  tile.focus({preventScroll:true});
+ }
+}
+function overviewProduct(p,loc,unplaced=false){
+ const paused=p.status==="paused",number=ordinal(p);
+ const tile=button("",()=>details(p.id),"whole-tile "+(paused?"on-hold":unplaced?"rf-unknown":fillClass(p.shelfFill)));
+ const tag=E("span","whole-meta");
+ const at=positionText(loc);
+ tile.dataset.facing=p.id;
+ const slot=loc.span>1?loc.slot+"–"+(loc.slot+loc.span-1):String(loc.slot);
+ if(!unplaced){
+  tag.append(E("span","whole-number",slot));
+  if(slot.length>3)tag.classList.add("wide-number");
+ }
+ tag.append(productArt(p));
+ if(number){
+  tag.append(E("span","whole-double",number+"/2"));
+  tile.dataset.occurrence=String(number);
+ }else if(loc.suggested&&!unplaced)tag.append(E("span","whole-auto","*"));
+ const reserve=known(p)?p.stock+" "+p.unit+" en réserve":"Réserve à compter";
+ const label=paused?"En pause":R().fillLabel(p.shelfFill);
+ tile.title=[p.name,at,number?"Emplacement "+number+" sur 2":"",label,reserve,
+  loc.suggested&&!unplaced?"Emplacement proposé":""].filter(Boolean).join(" · ");
+ tile.setAttribute("aria-label",tile.title);
+ tile.append(tag,E("strong","whole-name",p.name),E("span","whole-status",paused?"En pause":unplaced?"À placer":summaryFill(p.shelfFill)));
+ if(placing){
+  tile.disabled=true;
+  if(p.id===placing.id)tile.classList.add("origin");
+ }else if(highlight===p.id)tile.classList.add("targeted");
+ return tile;
+}
+function overviewVacancy(zone,level,slot,fits){
+ const label=zoneName(zone)+" · Étagère "+level+" · Case "+slot;
+ const b=button("",()=>placing?finishPlacement(zone,level,slot):openSlot(zone,level,slot),"whole-tile whole-free");
+ b.disabled=!!placing&&!fits;
+ if(fits)b.classList.add("eligible");
+ const range=fits&&placing.span>1?slot+"–"+(slot+placing.span-1):String(slot);
+ const verb=fits?"Placer ici":placing?"Trop étroit":"Libre";
+ b.setAttribute("aria-label",verb+" · "+label);
+ b.append(E("span","whole-number",range),symbol(fits?"target":"plus"),E("strong","",verb));
+ return b;
+}
+function overviewShelf(zone,row,level){
+ const shelf=E("section","whole-shelf"),head=E("div","whole-level");
+ shelf.dataset.shelfLevel=String(level);shelf.tabIndex=-1;
+ const free=row.capacity-row.occupied.size;
+ const eligible=placing?new Set(R().freeStarts(row,placing.span,placing.duplicate?null:placing.id)):null;
+ const info=placing?window.FreshUI.count(eligible.size,"place")+" possible"+(eligible.size>1?"s":"")
+  :window.FreshUI.count(row.capacity,"case")+(free?" · "+free+" libre"+(free>1?"s":""):"");
+ head.append(E("h3","","Étagère "+level),E("small","",info));
+ const grid=E("div","whole-cells");
+ for(let n=1;n<=row.capacity;n++){
+  const id=row.slots.get(n);
+  if(!id&&row.occupied.has(n))continue;
+  const p=id&&find(id);
+  if(p&&onlyActive&&p.status!=="active"&&!placing){
+   const held=E("span","whole-tile reserved");
+   held.append(E("span","whole-number",String(n)),E("span","","En pause"));
+   held.dataset.cell=String(n);grid.append(held);continue;
+  }
+  const cell=p?overviewProduct(p,plan.locations.get(id)):overviewVacancy(zone,level,n,eligible?.has(n));
+  cell.dataset.cell=String(n);grid.append(cell);
+ }
+ grid.style.setProperty("--baskets",grid.childElementCount);
+ shelf.append(head,grid);
+ return shelf;
+}
+function drawWhole(board,products){
+ const wrapper=E("div","whole-rayon");
+ const unplaced=products.filter(p=>plan.locations.get(p.id).zone==="unplaced"&&(!onlyActive||p.status==="active")).sort(ranked);
+ const showUnplaced=!!unplaced.length&&!placing;
+ $("rayonShortcuts").querySelector('[data-jump="unplaced"]').hidden=!showUnplaced;
+ if(placing){
+  $("rayonPlacementName").textContent=(placing.duplicate?"2ᵉ position · ":"Placer · ")+find(placing.id).name;
+  $("rayonPlacementHelp").textContent="Touche une case verte · "+window.FreshUI.count(placing.span,"case");
+ }
+ for(const z of zones()){
+  const section=E("section","whole-face");
+  section.dataset.overviewZone=z.id;section.tabIndex=-1;
+  section.setAttribute("aria-label",zoneName(z.id));
+  const rows=plan.shelves.get(z.id);
+  const items=plan.items.filter(p=>plan.locations.get(p.id).zone===z.id&&(!onlyActive||p.status==="active"));
+  const head=E("div","whole-head");
+  const heading=E("h2","",zoneName(z.id));
+  if(z.id==="fridge")heading.prepend(symbol("snow"));
+  head.append(heading,E("span","whole-count",countRefs(items)+" réf."));
+  const low=countRefs(items.filter(p=>p.status==="active"&&R().need(p)));
+  if(low&&!placing)head.append(E("span","whole-low",low+" à remplir"));
+  if(!placing){
+   const expand=button("Détail",()=>{
+    returnTo=currentView();chooseFace(z.id,true);
+   },"whole-detail");
+   expand.setAttribute("aria-label","Détail · "+zoneName(z.id));
+   expand.append(symbol("next"));head.append(expand);
+  }
+  section.append(head);
+  rows.forEach((row,i)=>section.append(overviewShelf(z.id,row,i+1)));
+  const footer=E("div","whole-footer");
+  if(items.some(p=>plan.locations.get(p.id).suggested))footer.append(E("small","","* Placement proposé"));
+  if(!placing&&z.id==="fridge"){
+   const dlc=button("Dates courtes",()=>{returnTo=currentView();chooseFace("fridge",true);jumpDlc()});
+   dlc.prepend(symbol("snow"));footer.append(dlc);
+  }
+  if(!placing&&(!state.server||state.admin)&&products.length&&rows.length<R().MAX_LEVELS){
+   const add=button("Ajouter une étagère",()=>changeShelf(z.id,"add",rows.length));
+   add.prepend(symbol("plus"));add.disabled=state.saving||state.conflict;
+   add.setAttribute("aria-label","Ajouter une étagère · "+zoneName(z.id));footer.append(add);
+  }
+  if(footer.childElementCount)section.append(footer);
+  wrapper.append(section);
+ }
+ if(showUnplaced){
+  const section=E("section","whole-face");
+  section.dataset.overviewZone="unplaced";section.tabIndex=-1;
+  const head=E("div","whole-head"),grid=E("div","whole-cells");
+  head.append(E("h2","","À placer"),E("span","whole-count",window.FreshUI.count(unplaced.length,"produit")));
+  const list=button("Détail",()=>{setMode("unplaced");chooseFace("unplaced",true)},"whole-detail");
+  list.append(symbol("next"));head.append(list);
+  for(const p of unplaced)grid.append(overviewProduct(p,plan.locations.get(p.id),true));
+  grid.style.setProperty("--baskets",grid.childElementCount);
+  section.append(head,grid);wrapper.append(section);
+ }
+ board.append(wrapper);
+ if(placing&&!wrapper.querySelector(".eligible"))$("rayonPlacementHelp").textContent="Aucune place assez large. Annule pour modifier la largeur.";
+ refreshShortcuts();
+}
+
 function drawIsland(products){
  const map=$("rayonIsland"),fridge=R().fridgeFace(products);
  const all=plan.items.filter(p=>!onlyActive||p.status==="active");
@@ -298,14 +489,17 @@ function render(){
  }
  const panel=$("fleRayonPanel"),active=products.filter(p=>p.status==="active");
  const activeSet=onlyActive?active:products;
- $("rayonShowLow").querySelector("b").textContent=activeSet.filter(R().need).length;
- $("rayonShowUnknown").querySelector("b").textContent=activeSet.filter(p=>p.shelfFill==null).length;
+ $("rayonShowLow").querySelector("b").textContent=active.filter(R().need).length;
+ $("rayonFilter").querySelector('[value="unknown"]').textContent="À vérifier ("+activeSet.filter(p=>p.shelfFill==null).length+")";
  $("rayonCount").textContent=active.length;
  $("rayonEmpty").textContent=active.filter(p=>p.shelfFill===0&&known(p)&&p.stock===0).length;
- const q=query(),isPlan=!focusFace&&zoneFilter==="all"&&mode==="all"&&!q;
- for(const [id,val] of [["rayonShowLow","low"],["rayonShowUnknown","unknown"],["rayonShowAll","all"]]){
-  $(id).setAttribute("aria-pressed",String(val==="all"?isPlan:mode===val));
- }
+ const q=query(),home=!focusFace&&zoneFilter==="all"&&mode==="all"&&!q;
+ const isPlan=home&&mapMode,isWhole=home&&!mapMode;
+ $("rayonShowAll").setAttribute("aria-pressed",String(isWhole));
+ $("rayonShowPlan").setAttribute("aria-pressed",String(isPlan));
+ $("rayonShowLow").setAttribute("aria-pressed",String(mode==="low"));
+ $("rayonShortcuts").hidden=!isWhole;
+ $("rayonPlacementGuide").hidden=!placing;
  const proposed=products.filter(p=>!p.shelfPlacement).length;
  $("rayonNotice").textContent=state.conflict?"Conflit de sauvegarde":state.saving||state.dirty?"Sauvegarde en cours…":proposed?window.FreshUI.count(proposed,"placement")+" à confirmer":"Disposition enregistrée";
  $("rayonAdopt").disabled=!proposed||state.saving||state.conflict;
@@ -313,10 +507,16 @@ function render(){
  $("fridgeFaceSelect").value=R().fridgeFace(products);
  $("fridgeFaceNote").textContent=products.some(p=>R().faceValue(p.rayonFridgeFace))?"Position enregistrée":"Position proposée";
  panel.classList.toggle("face-focused",focusFace);panel.classList.toggle("placing",!!placing);
- $("fleRayonSearch").placeholder=focusFace?"Sur cette face":"Chercher un produit";
+ const fromResults=isWhole&&!!returnTo&&!placing;
+ panel.classList.toggle("from-results",fromResults);
+ if(fromResults){
+  $("rayonFocusBack").title="Retour aux résultats";
+  $("rayonFocusBack").setAttribute("aria-label","Retour aux résultats");
+ }
+ $("fleRayonSearch").placeholder=focusFace?"Sur cette face":"Chercher";
  $("rayonFocus").hidden=!focusFace;$("rayonOverview").hidden=!isPlan;
- $("rayonFilterToggle").classList.toggle("filtered",mode!=="all"||!onlyActive);
- $("rayonFilterToggle").setAttribute("aria-label","Filtres du rayon"+(mode!=="all"||!onlyActive?" actifs":""));
+ $("rayonFilterToggle").classList.toggle("filtered",mode!=="all"||onlyActive);
+ $("rayonFilterToggle").setAttribute("aria-label","Filtres du rayon"+(mode!=="all"||onlyActive?" actifs":""));
  const board=$("rayonBoard");
  resizeRails?.disconnect();
  for(const sc of board.querySelectorAll("[data-shelf-scroll]")){
@@ -324,6 +524,7 @@ function render(){
   else if(placing)placing.scroll.set(sc.dataset.shelfScroll,sc.scrollLeft);
  }
  board.replaceChildren();
+ if(isWhole){drawWhole(board,products);return}
  if(isPlan){drawIsland(products);return}
  if(!focusFace){drawResults(board,products,q);return}
  renderFace(board,products,zoneFilter,q);
@@ -404,12 +605,19 @@ function placementSignature(id){
 function beginPlacement(id,duplicate,width){
  if(!need())return;
  const p=find(id),from=plan.locations.get(id);
+ const onGrid=!!currentGrid();
  if(!p||!from||duplicate&&(ordinal(p)||from.zone==="unplaced"))return;
  if(dialog.open)dialog.close();
  placing={id,duplicate,span:R().widthValue(width),scroll:new Map(),before:currentView(),signature:placementSignature(id)};
  $("fleRayonSearch").value="";setMode("all");
  const zone=from.zone==="unplaced"?(p.category==="Fruit"?"fruits":"legumes"):from.zone;
- chooseFace(zone,true);
+ if(onGrid){
+  closeFilters();render();
+  const local=currentGrid().querySelector('[data-overview-zone="'+zone+'"]');
+  const first=local?.querySelector(".eligible")||currentGrid().querySelector(".eligible");
+  if(first)jumpTo(first.closest(".whole-shelf"),false);
+  else jumpZone(zone);
+ }else chooseFace(zone,true);
 }
 function cancelPlacement(){
  if(!placing)return;
@@ -581,8 +789,8 @@ function renderFace(board,products,zone,q){
  updateHits();
  $("rayonFocusTitle").textContent=zone==="fridge"?"Frigo":z.short;
  $("rayonSideName").textContent=({saison:"Vitrine",libre:"Magasin",legumes:"Grand côté",fruits:"Grand côté",fridge:"Produits frais"})[zone];
- $("rayonFocusInfo").textContent=last+" étagères · "+countRefs(refs)+" réf. · "+countRefs(refs.filter(R().need))+" à remplir";
- $("rayonFocusBack").title=returnTo?"Retour aux résultats":"Retour au plan";
+ $("rayonFocusInfo").textContent=last+" étagères · "+countRefs(refs)+" réf. · "+countRefs(refs.filter(p=>p.status==="active"&&R().need(p)))+" à remplir";
+ $("rayonFocusBack").title=returnTo&&(returnTo.q||returnTo.mode!=="all")?"Retour aux résultats":mapMode?"Retour au plan":"Retour à toutes les étagères";
  $("rayonFocusBack").setAttribute("aria-label",$("rayonFocusBack").title);
  const hitFaces=new Set(q?plan.items.filter(p=>matches(p,plan.locations.get(p.id),q)).map(p=>plan.locations.get(p.id).zone):[]);
  for(const b of document.querySelectorAll("[data-pick-face]")){
@@ -595,7 +803,6 @@ function renderFace(board,products,zone,q){
  add.textContent=last>=R().MAX_LEVELS?"Maximum atteint":!products.length?"Catalogue vide":"Ajouter une étagère";
  add.prepend(symbol("plus"));add.onclick=()=>changeShelf(zone,"add",last);
  $("rayonGoDlc").hidden=zone!=="fridge"||!!placing;
- $("rayonPlacementGuide").hidden=!placing;
  if(placing){
   const p=find(placing.id);
   $("rayonPlacementName").textContent=(placing.duplicate?"2ᵉ position · ":"Placer · ")+p.name;
@@ -724,21 +931,25 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  const panel=E("section","rayon-panel");
  panel.id="fleRayonPanel";
  panel.innerHTML=`
-  <header class="page-hero">
-   <div><small class="kicker">Fruits &amp; légumes</small><h1>Rayon</h1>
-   <p><strong id="rayonCount">0</strong> réf. actives · <strong id="rayonEmpty">0</strong> en rupture</p></div>
-   <div class="illustration" aria-hidden="true"></div>
+  <header class="rayon-heading">
+   <div><h1>Rayon</h1><p><strong id="rayonCount">0</strong> réf. actives · <strong id="rayonEmpty">0</strong> en rupture</p></div>
+   <div class="rayon-views" role="group" aria-label="Vue du rayon">
+    <button id="rayonShowAll">Tout voir</button>
+    <button id="rayonShowPlan">Plan</button>
+   </div>
   </header>
   <div class="search-strip" id="rayonSticky">
    <div class="rayon-search-row">
     <button id="rayonFocusBack" class="icon-btn" aria-label="Retour au plan"></button>
     <label class="search-box" data-icon="search"><input type="search" id="fleRayonSearch" placeholder="Chercher un produit" aria-label="Rechercher en rayon" autocomplete="off"></label>
+    <button id="rayonShowLow">À remplir <b>0</b></button>
     <button id="rayonFilterToggle" class="filter-toggle" aria-label="Filtres du rayon" aria-expanded="false" aria-controls="rayonFilters" data-icon="filter"><span>Filtres</span></button>
    </div>
    <div id="rayonPlacementGuide" hidden>
     <div><strong id="rayonPlacementName"></strong><small id="rayonPlacementHelp"></small></div>
     <button id="cancelPlacement">Annuler</button>
    </div>
+   <nav id="rayonShortcuts" aria-label="Aller aux étagères" hidden></nav>
    <div id="rayonFaceTabs" role="group" aria-label="Changer de face"></div>
    <div id="rayonHitNav" hidden>
     <span id="rayonHits" role="status"></span>
@@ -750,13 +961,8 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
   <div id="rayonFilters" class="filters" hidden>
    <label>Emplacement<select id="rayonZone"><option value="all">Toutes les faces</option></select></label>
    <label>Remplissage<select id="rayonFilter" aria-label="Filtrer les produits"><option value="all">Tous</option><option value="low">À remplir</option><option value="refill">Réassort possible</option><option value="blocked">Réassort bloqué</option><option value="empty">Vide</option><option value="unknown">À vérifier</option><option value="unplaced">Non placés</option></select></label>
-   <label class="rayon-check"><input type="checkbox" id="rayonActive" checked> Actifs uniquement</label>
+   <label class="rayon-check"><input type="checkbox" id="rayonActive"> Actifs uniquement</label>
    <button type="button" class="text-btn" id="resetRayon">Réinitialiser</button>
-  </div>
-  <div class="rayon-quick-actions" role="group" aria-label="Priorités en rayon">
-   <button id="rayonShowAll">Plan</button>
-   <button id="rayonShowLow">À remplir <b>0</b></button>
-   <button id="rayonShowUnknown">À vérifier <b>0</b></button>
   </div>
   <section class="island-overview" id="rayonOverview" aria-label="Îlot fruits et légumes vu de dessus">
    <section class="island-canvas">
@@ -807,6 +1013,16 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  $("rayonGoDlc").onclick=jumpDlc;
  $("cancelPlacement").onclick=cancelPlacement;
  $("rayonFocusBack").onclick=()=>{const saved=returnTo;returnTo=null;restoreView(saved)};
+ for(const z of [...zones(),{id:"unplaced",icon:"À placer"}]){
+  const name=z.id==="unplaced"?"Voir les produits à placer":z.id==="fridge"?"Aller au frigo":"Aller à la face "+z.icon;
+  const link=button(z.id==="fridge"?"Frigo":z.icon,()=>jumpZone(z.id));
+  link.dataset.jump=z.id;
+  link.setAttribute("aria-label",name);
+  link.setAttribute("aria-controls","rayonBoard");
+  $("rayonShortcuts").append(link);
+ }
+ window.addEventListener("scroll",refreshShortcuts,{passive:true});
+ window.addEventListener("resize",refreshShortcuts);
  for(const z of zones()){
   const b=button(z.id==="fridge"?"Frigo":z.icon,()=>chooseFace(z.id,true));
   b.dataset.pickFace=z.id;b.title=z.label;b.setAttribute("aria-label",zoneName(z.id));
@@ -832,9 +1048,7 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  document.body.append(dialog);
  $("rayonClose").onclick=()=>dialog.close();
  dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close()});
- document.querySelectorAll("[data-rayon-open]").forEach(b=>b.onclick=()=>{
-  if(open)showPlan();else changeView(true);
- });
+ document.querySelectorAll("[data-rayon-open]").forEach(b=>b.onclick=()=>changeView(true));
  document.addEventListener("click",e=>{if(e.target.closest("[data-view],[data-stock-open]")){
   if(placing)cancelPlacement();changeView(false);
  }},true);
@@ -849,6 +1063,7 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  $("rayonManage").onclick=()=>need();
  $("rayonAdopt").onclick=()=>{if(need()&&confirm("Confirmer les placements proposés ? Les emplacements déjà enregistrés restent inchangés."))fire("fle:rayon-place",{type:"adopt"})};
  $("fleRayonSearch").oninput=()=>{
+  if(!focusFace)returnTo=null;
   if(framePending)return;framePending=true;
   requestAnimationFrame(()=>{
    framePending=false;highlight=null;render();
@@ -856,19 +1071,21 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
   });
  };
  $("rayonFilter").onchange=e=>{
+  if(!focusFace)returnTo=null;
   mode=e.target.value;
   if(mode==="unplaced")chooseFace("unplaced",true);
   else if(zoneFilter==="unplaced")chooseFace("all");
   else {highlight=null;render()}
  };
- for(const [id,value] of [["rayonShowLow","low"],["rayonShowUnknown","unknown"]])$(id).onclick=()=>{
-  setMode(mode===value?"all":value);chooseFace("all",true);
+ $("rayonShowLow").onclick=()=>{
+  returnTo=null;setMode(mode==="low"?"all":"low");chooseFace("all",true);
  };
- $("rayonShowAll").onclick=showPlan;
+ $("rayonShowAll").onclick=resetFilters;
+ $("rayonShowPlan").onclick=()=>showHome(true);
  $("rayonZone").onchange=e=>{
   const id=e.target.value;
   if(id==="unplaced")setMode("unplaced");
-  if(id==="all")returnTo=null;
+  if(id==="all"||id==="unplaced")returnTo=null;
   chooseFace(id,true);
  };
  $("rayonActive").onchange=e=>{onlyActive=e.target.checked;highlight=null;render()};
@@ -882,7 +1099,7 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  window.dispatchEvent(new Event("fle:request-state"));
 }
 function resetFilters(){
- onlyActive=true;$("rayonActive").checked=true;showPlan();
+ onlyActive=false;$("rayonActive").checked=false;showHome();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
 })();
