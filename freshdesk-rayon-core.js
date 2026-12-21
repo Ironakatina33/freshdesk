@@ -1,15 +1,48 @@
 /* Shared planogram rules: no independent storage. */
 (function(root){
  const zones=[{id:"legumes",label:"Face A · Long côté",short:"Face A",hint:"Côté légumes (indicatif)",icon:"A"},{id:"fruits",label:"Face B · Long côté",short:"Face B",hint:"Côté opposé",icon:"B"},{id:"saison",label:"Face C · Petit côté",short:"Face C",hint:"Extrémité 1",icon:"C"},{id:"libre",label:"Face D · Petit côté",short:"Face D",hint:"Extrémité 2",icon:"D"}];
- const valid=v=>v&&typeof v==="object"&&[...zones.map(z=>z.id),"unplaced","fridge"].includes(v.zone)&&Number.isInteger(v.level)&&v.level>=1&&v.level<=3&&Number.isInteger(v.order)&&v.order>=0&&v.order<=3000;
+ const slotZones=[...zones.map(z=>z.id),"fridge"];
+ const BASE_LEVELS=3,MAX_LEVELS=12;
+ const validLevel=n=>Number.isInteger(n)&&n>=1&&n<=MAX_LEVELS;
+ const valid=v=>v&&typeof v==="object"&&validLevel(v.level)&&(slotZones.includes(v.zone)||v.zone==="unplaced"&&v.level<=BASE_LEVELS)&&Number.isInteger(v.order)&&v.order>=0&&v.order<=3000;
  const widthValue=v=>Number.isInteger(v)&&v>=1&&v<=12?v:1;
  const normalize=v=>valid(v)?{zone:v.zone,level:v.level,order:v.order,...(Number.isInteger(v.slot)&&v.slot>=1&&v.slot<=3000?{slot:v.slot}:{}),...(widthValue(v.span)>1?{span:v.span}:{})}:null;
  function placements(products){const result=new Map(),groups=new Map();for(const p of products){const loc=normalize(p.shelfPlacement);if(loc){result.set(p.id,{...loc,suggested:false});continue}if(p.status==="paused"){result.set(p.id,{zone:"unplaced",level:1,order:0,suggested:true});continue}const z=p.category==="Légume"?"legumes":"fruits";if(!groups.has(z))groups.set(z,[]);groups.get(z).push(p)}
- for(const [zone,items] of groups){items.sort((a,b)=>a.name.localeCompare(b.name,"fr")||a.id.localeCompare(b.id));const capacity=Math.max(1,Math.ceil(items.length/3));items.forEach((p,i)=>result.set(p.id,{zone,level:Math.min(3,Math.floor(i/capacity)+1),order:1000+i,suggested:true}))}return result}
- function move(products,id,zone,level,beforeId=null){if(!products.some(p=>p.id===id)||!normalize({zone,level,order:0}))return null;const loc=placements(products),target=products.filter(p=>p.id!==id&&loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id)).map(p=>p.id);let i=beforeId?target.indexOf(beforeId):-1;if(i<0)i=target.length;target.splice(i,0,id);return target.map((id,order)=>({id,placement:{zone,level,order}}))}
- const slotZones=[...zones.map(z=>z.id),"fridge"];
- const layoutValue=v=>{const out={};if(v&&typeof v==="object")for(const z of slotZones)for(let l=1;l<=3;l++){let k=z+":"+l,n=v[k];if(Number.isInteger(n)&&n>=1&&n<=3000)out[k]=n}return out};
- const layout=products=>products.map(p=>layoutValue(p.rayonLayout)).find(v=>Object.keys(v).length)||{};
+ // Adding a shelf must never reshuffle the existing placement suggestions.
+ for(const [zone,items] of groups){items.sort((a,b)=>a.name.localeCompare(b.name,"fr")||a.id.localeCompare(b.id));const capacity=Math.max(1,Math.ceil(items.length/BASE_LEVELS));items.forEach((p,i)=>result.set(p.id,{zone,level:Math.min(BASE_LEVELS,Math.floor(i/capacity)+1),order:1000+i,suggested:true}))}return result}
+ function move(products,id,zone,level,beforeId=null){if(!products.some(p=>p.id===id)||!normalize({zone,level,order:0})||(zone!=="unplaced"&&!hasLevel(products,zone,level)))return null;const loc=placements(products),target=products.filter(p=>p.id!==id&&loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id)).map(p=>p.id);let i=beforeId?target.indexOf(beforeId):-1;if(i<0)i=target.length;target.splice(i,0,id);return target.map((id,order)=>({id,placement:{zone,level,order}}))}
+ // A capacity entry keeps an extra shelf visible even if every slot is empty.
+ function layoutValue(v){
+  const out={};
+  if(v&&typeof v==="object")for(const [key,n] of Object.entries(v)){
+   const [zone,raw]=key.split(":"),level=Number(raw);
+   if(slotZones.includes(zone)&&validLevel(level)&&key===zone+":"+level&&Number.isInteger(n)&&n>=1&&n<=3000)out[key]=n;
+  }
+  return out;
+ }
+ function layout(products){
+  for(const p of products){const saved=layoutValue(p.rayonLayout);if(Object.keys(saved).length)return saved}
+  return {};
+ }
+ function levelCount(products,zone,saved=layout(products)){
+  if(!slotZones.includes(zone))return 0;
+  let count=BASE_LEVELS;
+  for(let i=BASE_LEVELS+1;i<=MAX_LEVELS;i++)if(saved[zone+":"+i])count=i;
+  // An imported placement can be valid even when its layout is missing.
+  for(const {shelfPlacement:p} of products)if(p?.zone===zone&&p.level>count&&valid(p))count=p.level;
+  return count;
+ }
+ const hasLevel=(products,zone,level)=>slotZones.includes(zone)&&validLevel(level)&&(level<=BASE_LEVELS||level<=levelCount(products,zone));
+ function changeShelf(products,zone,action){
+  const next=layout(products),last=levelCount(products,zone,next);
+  if(!products.length||!last)return null;
+  if(action==="add"&&last<MAX_LEVELS){
+   next[zone+":"+(last+1)]=Math.min(3000,shelfSlots(products,zone,last).capacity);
+  }else if(action==="remove"&&last>BASE_LEVELS&&!shelfSlots(products,zone,last).occupied.size){
+   delete next[zone+":"+last];
+  }else return null;
+  return next;
+ }
  function shelfSlots(products,zone,level){
  const loc=placements(products),entries=products.filter(p=>loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id));
  const slots=new Map(),occupied=new Map(),widths=new Map(),rest=[];
@@ -20,7 +53,7 @@
  const max=Math.max(0,...occupied.keys()),base=zone==="legumes"||zone==="fruits"?6:3,saved=layout(products)[zone+":"+level];return {slots,occupied,widths,capacity:Math.max(saved??Math.max(base,max+1),max),max,configured:saved!==undefined}
  }
  function slotMove(products,id,zone,level,slot,span,prepared){
- if(!products.some(p=>p.id===id)||!slotZones.includes(zone)||!Number.isInteger(level)||level<1||level>3||!Number.isInteger(slot)||slot<1||slot>3000)return null;
+ if(!products.some(p=>p.id===id)||!hasLevel(products,zone,level)||!Number.isInteger(slot)||slot<1||slot>3000)return null;
  const loc=prepared?.loc||placements(products),src=loc.get(id),dst=prepared?.dst||shelfSlots(products,zone,level),same=src.zone===zone&&src.level===level,from=same?dst:slotZones.includes(src.zone)?(prepared?.from||shelfSlots(products,src.zone,src.level)):null;
  if(span!==undefined&&(!Number.isInteger(span)||span<1||span>12))return null;
  const oldWidth=widthValue(src.span),w=span??oldWidth,sourceSlot=from?[...from.slots].find(([,v])=>v===id)?.[0]:null;
@@ -48,5 +81,5 @@
  const searchText=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").trim();
  const fillLabel=v=>v===0?"Vide · 0 %":v===25?"Moins de 50 %":v===75?"50 à 99 %":v===100?"Plein · 100 %":"Non renseigné";
  const need=p=>p.shelfFill===0||p.shelfFill===25;
- root.FreshDeskRayon=Object.freeze({zones,normalize,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,shelfSlots,slotMove,removeSlot,widthValue,productIcon,searchText,compatibleSlots});
+ root.FreshDeskRayon=Object.freeze({zones,normalize,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,BASE_LEVELS,MAX_LEVELS,levelCount,hasLevel,changeShelf,shelfSlots,slotMove,removeSlot,widthValue,productIcon,searchText,compatibleSlots});
 })(typeof window!=="undefined"?window:globalThis);

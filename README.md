@@ -155,3 +155,11 @@ Un produit occupe 1 à 12 cases adjacentes, largeur proportionnelle dans la vue 
 
 ## FreshDesk 2.0 — confort d'utilisation
 Nouvelle charte commune écran clair/sombre, en-têtes simplifiés, navigation mobile Catalogue/Commande/Stock/Rayon/Plus, état de synchronisation visible sur téléphone, historique et sauvegardes dans Plus. Les styles d'impression et le schéma de base restent inchangés. Rayon : trois tailles d'affichage, conservation du défilement horizontal, calcul des emplacements compatibles réutilisant les plans. La vue générale ne duplique plus l'intégralité des étagères. Les listes invisibles ne sont plus régénérées. Recherche sans accents dans stock/rayon. Garde contre l'actualisation pendant une sauvegarde et contre le remplacement d'une modification plus récente. Tests Node de régression, incluant portail, mobile, stock et rayon. Le test du lien Hub vise la route /hub/ existante. Aucune modification des données réelles.
+
+## FreshDesk 2.1 — filtres de stock et étagères
+
+Dans **Stock**, le type (fruits ou légumes) et le statut (actifs ou en pause) se combinent avec la recherche, le stock et le remplissage. **Réinitialiser** rétablit toute la liste. Les compteurs du haut et la réception de commande gardent leur portée globale.
+
+Dans **Rayon**, ouvrir une face ou le frigo en mode gestion puis choisir **Ajouter une étagère**. La nouvelle étagère est vide et reprend le nombre de cases de celle du dessus. Les boutons + et − changent la largeur. On peut retirer la dernière étagère ajoutée si elle est vide, même en tenant compte des références masquées par les filtres. Chaque zone contient de 3 à 12 étagères.
+
+La capacité de chaque étagère ajoutée est conservée dans `rayonLayout` avec sa clé de zone et de niveau. Les emplacements, les suggestions des trois niveaux d’origine, les stocks et les commandes restent inchangés à l’ajout. L’historique regroupe les changements par face. Pour utiliser les nouvelles étagères, recharger l’application sur les appareils qui étaient déjà ouverts avant cette mise à jour.

@@ -42,3 +42,65 @@ test('V2 UI: assets are versioned, new controls and sync guard are present',()=>
  const m=html.match(new RegExp(path.replaceAll('.','\\.')+'\\?v=([0-9.]+)'));assert.ok(m,path);assert.ok(sw.includes('./'+path+'?v='+m[1]),path);if(path.endsWith('.js'))assert.doesNotThrow(()=>new Script(read(path)))}
  assert.match(html,/id="fleMoreDialog"/);assert.match(html,/id="mobileSyncText"/);assert.match(html,/revision!==readRevision/);assert.match(ui,/data-shelf-scroll/);assert.match(ui,/data-rayon-zoom/);assert.match(css,/grid-template-columns:repeat\(5,minmax\(0,1fr\)\)/);assert.match(css,/@media print/);
 });
+test('Extra shelves are empty, use the previous width and stay specific to each face',()=>{
+ let data=[product('a',1,2),product('b',4),{id:'p',category:'Fruit',name:'Pêche',status:'active'}];
+ data[0].rayonLayout['fruits:3']=11;
+ const initial=[...R.placements(data)];
+ assert.equal(R.levelCount(data,'fruits'),3);
+ assert.equal(R.slotMove(data,'a','fruits',4,1),null);
+ assert.equal(R.changeShelf(data,'fruits','remove'),null);
+ const saved=R.changeShelf(data,'fruits','add');
+ assert.equal(saved['fruits:4'],11);
+ data=data.map(p=>({...p,rayonLayout:R.layoutValue(JSON.parse(JSON.stringify(saved)))}));
+ assert.equal(R.levelCount(data,'fruits'),4);
+ assert.equal(R.levelCount(data,'legumes'),3);
+ assert.equal(R.levelCount(data,'fridge'),3);
+ assert.deepEqual([...R.placements(data)],initial);
+ assert.equal(R.shelfSlots(data,'fruits',4).occupied.size,0);
+ assert.equal(R.slotMove(data,'b','legumes',4,1),null);
+ assert.equal(R.move(data,'b','legumes',4),null);
+ assert.equal(R.changeShelf(data,'fridge','add')['fridge:4'],3);
+ data=apply(data,R.slotMove(data,'a','fruits',4,3));
+ data=JSON.parse(JSON.stringify(data)).map(p=>({...p,shelfPlacement:R.normalize(p.shelfPlacement),rayonLayout:R.layoutValue(p.rayonLayout)}));
+ assert.equal(R.shelfSlots(data,'fruits',4).occupied.get(4),'a');
+ assert.equal(R.shelfSlots(data,'fruits',1).slots.get(4),'b');
+ assert.equal(data[0].qty,2);
+ assert.equal(data[0].stock,10);
+ assert.equal(R.changeShelf(data,'fruits','remove'),null);
+ data[0].status='paused';
+ assert.equal(R.changeShelf(data,'fruits','remove'),null);
+ data=apply(data,R.removeSlot(data,'a'));
+ const shorter=R.changeShelf(data,'fruits','remove');
+ assert.equal(shorter['fruits:4'],undefined);
+ assert.equal(shorter['fruits:3'],11);
+ assert.equal(shorter['legumes:1'],8);
+});
+test('Dynamic shelf layout rejects invalid destinations and preserves imported placements',()=>{
+ assert.equal(R.changeShelf([],'fruits','add'),null);
+ let data=[product('a',1,2,'fridge',4)];
+ assert.equal(R.levelCount(data,'fridge'),4);
+ assert.equal(R.changeShelf(data,'fridge','remove'),null);
+ assert.equal(R.normalize({zone:'fruits',level:R.MAX_LEVELS+1,order:0}),null);
+ assert.equal(R.changeShelf(data,'unplaced','add'),null);
+ assert.equal(R.changeShelf(data,'other','add'),null);
+ assert.equal(R.hasLevel(data,'fridge',3.5),false);
+ const valid=R.layoutValue({'fruits:4':3,'fruits:5':0,'fruits:6':2.5,'legumes:4':3001,'fridge:04':1,'libre:7:2':9,'unplaced:4':2,'fridge:999':1});
+ assert.deepEqual({...valid},{'fruits:4':3});
+ for(let n=4;n<=R.MAX_LEVELS;n++){
+  data[0].rayonLayout=R.changeShelf(data,'libre','add');
+  assert.equal(R.levelCount(data,'libre'),n);
+ }
+ assert.equal(R.changeShelf(data,'libre','add'),null);
+ assert.equal(R.levelCount(data,'fridge'),4);
+});
+test('Adding an empty shelf creates a single history entry for the face',()=>{
+ const js=read('freshdesk-history.js');
+ const diff=runInNewContext(js.slice(js.indexOf('function diff('),js.indexOf('function dateLabel('))+'\ndiff',{window:host});
+ const data=[product('a',1),product('b',3)];
+ const updated=data.map(p=>({...p,rayonLayout:R.changeShelf(data,'legumes','add')}));
+ const changes=diff(data,updated);
+ assert.equal(changes.length,1);
+ assert.equal(changes[0].label,'Face A');
+ assert.match(changes[0].description,/3 → 4 étagères/);
+ assert.equal(diff(updated,JSON.parse(JSON.stringify(updated))).length,0);
+});

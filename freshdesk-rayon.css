@@ -41,3 +41,21 @@ html[data-fle-theme=dark] :is(.rayon-panel,.rayon-dialog){--r-bg:#172d26;--r-sof
 
 /* UI v1.7: more predictable scrolling in the focused shelf. */
 @media screen{.elevation-scroll{touch-action:auto;overscroll-behavior-y:auto;scrollbar-width:thin}.elevation-scroll:focus-visible{outline:2px solid #6ab88b;outline-offset:2px}.rayon-board:empty{display:none}}
+
+@media screen{
+ .rayon-panel #rayonAddShelf{min-height:44px;font-size:15px}
+ .rayon-focus-title>div:first-child{margin-right:auto}
+ .rayon-panel .rayon-remove-shelf{
+  display:block;margin:0 auto 6px;min-height:44px;padding:8px 12px;
+  background:transparent;color:#e3e9df;border-color:#637768;font-size:14px;
+ }
+ .rayon-panel .rayon-remove-shelf:hover{background:#435347}
+ .elevation-head strong{font-size:14px}
+ .elevation-head small{font-size:12px}
+ .elevation-shelf{scroll-margin-block:80px}
+ @media(max-width:700px){
+  .rayon-panel #rayonAddShelf{width:100%}
+  .rayon-focus{scroll-margin-top:70px}
+  .rayon-focus-nav select{flex:1 1 148px;min-width:0;max-width:100%}
+ }
+}

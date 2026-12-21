@@ -5,7 +5,7 @@
  const $ = id => document.getElementById(id);
  const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let state = {products:[],admin:false,server:false,dirty:false,saving:false,conflict:false};
- let open = false, currentId = null, filter = 'all';
+ let open = false, currentId = null;
  const byId = id => state.products.find(p=>p.id===id);
  const known = p => p.stock !== null && p.stock !== undefined && Number.isFinite(Number(p.stock));
  const shelfFill=p=>[0,25,75,100].includes(p.shelfFill)?p.shelfFill:null;
@@ -70,12 +70,17 @@
   }
   $('fleStockManageHint').hidden=!state.server||state.admin;
   if(!open)return;
-  const q=window.FreshDeskRayon.searchText($('fleStockSearch').value),shelf=$('fleStockShelfFilter').value;
-  const items=products.filter(p=>(!q||window.FreshDeskRayon.searchText(p.name+' '+p.category+' '+p.note).includes(q))) 
+  const q=window.FreshDeskRayon.searchText($('fleStockSearch').value);
+  const category=$('fleStockCategoryFilter').value,status=$('fleStockStatusFilter').value;
+  const filter=$('fleStockFilter').value,shelf=$('fleStockShelfFilter').value;
+  const filtering=!!q||[category,status,filter,shelf].some(v=>v!=='all');
+  $('fleStockReset').hidden=!filtering;
+  const items=products.filter(p=>(category==='all'||category===p.category)&&(status==='all'||status===p.status))
+    .filter(p=>!q||window.FreshDeskRayon.searchText(p.name+' '+p.category+' '+p.note).includes(q))
     .filter(p=>filter==='low'?low(p):filter==='unknown'?!known(p):filter==='ordered'?p.qty>0:true)
     .filter(p=>shelfMatch(p,shelf))
     .sort((a,b)=>a.category.localeCompare(b.category,'fr')||a.name.localeCompare(b.name,'fr'));
-  $('fleStockCount').textContent=items.length+' produit'+(items.length>1?'s':'');
+  $('fleStockCount').textContent=items.length+' produit'+(items.length>1?'s':'')+(filtering?' sur '+products.length:'');
   $('fleStockRows').innerHTML=items.map(p=>{
    const isKnown=known(p),isLow=low(p);
    const remaining=isKnown?esc(p.stock)+' '+esc(p.unit):'Non renseigné';
@@ -98,7 +103,7 @@
    return '<article class="fle-stock-item'+(isLow?' is-low':'')+'">'+
     '<div class="fle-stock-item-icon" aria-hidden="true">'+(p.category==='Fruit'?'🍎':'🥬')+'</div>'+
     '<div class="fle-stock-item-info"><button type="button" class="fle-stock-product-link" data-insights-open="'+esc(p.id)+'" aria-label="Voir la fiche et les statistiques de '+esc(p.name)+'">'+esc(p.name)+' <span aria-hidden="true">↗</span></button>'+
-    '<small>'+esc(p.category)+' · '+esc(p.unit)+(p.stockMin>0?' · Alerte à '+esc(p.stockMin):'')+'</small>'+
+    '<small>'+esc(p.category)+' · '+esc(p.unit)+' · '+(p.status==='paused'?'<span class="fle-stock-paused">En pause</span>':'Actif')+(p.stockMin>0?' · Alerte à '+esc(p.stockMin):'')+'</small>'+
     (Number(p.qty)>0?'<span class="fle-stock-ordered">Commandé : '+esc(p.qty)+' '+esc(p.unit)+'</span>':'')+shelfReadout+shelfUI+'</div>'+
     '<div class="fle-stock-amount"><strong>'+remaining+'</strong>'+badge+(after?'<small>'+after+'</small>':'')+'</div>'+
     '<button type="button" class="fle-stock-adjust" data-stock-edit="'+esc(p.id)+'"'+(state.server&&!state.admin?' title="Accès gestion nécessaire"':'')+'>'+(isKnown?'Ajuster':'Inventaire')+'</button>'+
@@ -176,10 +181,25 @@
    '<div><small>À inventorier</small><strong id="fleStockUnknown">0</strong></div>'+
    '<div><small>À réceptionner</small><strong id="fleStockOrders">0</strong></div></div>'+
    '<p id="fleStockManageHint" class="fle-stock-manage-hint" hidden>Pour modifier les stocks ou réceptionner une commande, active <strong>Accès gestion</strong>.</p>'+
-   '<div class="fle-stock-filters"><label class="fle-stock-search"><span class="sr-only">Rechercher un produit</span><input type="search" id="fleStockSearch" placeholder="Rechercher un produit…" autocomplete="off"></label>'+
-   '<select id="fleStockFilter" aria-label="Filtrer les stocks"><option value="all">Tous les produits</option><option value="low">Réserve basse / rayon à surveiller</option><option value="unknown">À inventorier</option><option value="ordered">En commande</option></select>'+
-   '<select id="fleStockShelfFilter" aria-label="Filtrer le remplissage du rayon"><option value="all">Tous remplissages</option><option value="empty">Rayon vide · 0 %</option><option value="low">Moins de 50 %</option><option value="mid">50 à 99 %</option><option value="full">Plein · 100 %</option><option value="unset">Non renseigné</option></select>'+
-   '<span id="fleStockCount" class="fle-stock-count">0 produit</span></div>'+
+   `<div class="fle-stock-filters" role="group" aria-label="Filtres du stock">
+    <label class="fle-stock-search"><span class="sr-only">Rechercher un produit</span><input type="search" id="fleStockSearch" placeholder="Rechercher un produit…" autocomplete="off"></label>
+    <label class="fle-stock-field">Type
+     <select id="fleStockCategoryFilter"><option value="all">Tous</option><option value="Fruit">Fruits</option><option value="Légume">Légumes</option></select>
+    </label>
+    <label class="fle-stock-field">Statut
+     <select id="fleStockStatusFilter"><option value="all">Tous</option><option value="active">Actifs</option><option value="paused">En pause</option></select>
+    </label>
+    <label class="fle-stock-field">Stock
+     <select id="fleStockFilter"><option value="all">Tous</option><option value="low">À surveiller</option><option value="unknown" title="À inventorier">À compter</option><option value="ordered">Commandé</option></select>
+    </label>
+    <label class="fle-stock-field">Remplissage
+     <select id="fleStockShelfFilter"><option value="all">Tous</option><option value="empty">Vide · 0 %</option><option value="low">&lt; 50 %</option><option value="mid">50 à 99 %</option><option value="full">Plein · 100 %</option><option value="unset">Inconnu</option></select>
+    </label>
+    <div class="fle-stock-results">
+     <span id="fleStockCount" class="fle-stock-count" role="status">0 produit</span>
+     <button id="fleStockReset" type="button" hidden>Réinitialiser</button>
+    </div>
+   </div>`+
    '<div id="fleStockRows" class="fle-stock-rows"></div>';
   workspace.parentNode.insertBefore(panel,document.querySelector('.tabs'));
   const dialog=document.createElement('dialog');dialog.className='fle-stock-dialog';dialog.id='fleStockDialog';dialog.setAttribute('aria-labelledby','fleStockDialogTitle');
@@ -197,8 +217,14 @@
   // The core catalogue/order links have their own click handlers.
   document.addEventListener('click',e=>{if(e.target.closest('[data-view],[data-rayon-open]'))changeView(false)},true);
   $('fleStockSearch').addEventListener('input',render);
-  $('fleStockFilter').addEventListener('change',e=>{filter=e.target.value;render()});
-  $('fleStockShelfFilter').addEventListener('change',render);
+  const filters=panel.querySelectorAll('.fle-stock-filters select');
+  filters.forEach(control=>control.addEventListener('change',render));
+  $('fleStockReset').addEventListener('click',()=>{
+   $('fleStockSearch').value='';
+   filters.forEach(control=>{control.value='all'});
+   render();
+   $('fleStockCategoryFilter').focus({preventScroll:true});
+  });
   $('fleStockRows').addEventListener('click',e=>{
    const insights=e.target.closest('[data-insights-open]');
    if(insights){window.dispatchEvent(new CustomEvent('fle:insights-open',{detail:{id:insights.dataset.insightsOpen}}));return}
