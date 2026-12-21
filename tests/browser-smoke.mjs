@@ -87,7 +87,14 @@ try{
   await page.locator('#fleRayonSearch').fill('courgette');
   await page.locator('#rayonOverview').waitFor({state:'hidden'});
   assert.equal(await page.locator('#rayonBoard .rayon-product').count(),1);
+  await page.locator('#rayonBoard .locate').click();
+  await page.locator('.elevation-slot .targeted').waitFor();
+  assert.match(await page.locator('.targeted').innerText(),/Courgette/);
+  await page.locator('#rayonFocusBack').click();
+  assert.equal(await page.locator('#fleRayonSearch').inputValue(),'courgette');
   await page.locator('#rayonShowAll').click();
+  assert.equal(await page.locator('#rayonIsland .mini-row').count(),12);
+  assert.ok(await page.locator('#rayonIsland').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await page.locator('#rayonIsland .island-face-head').first().click();await page.locator('.rayon-elevation').waitFor({state:'visible'});assert.equal(await page.locator('.elevation-shelf').count(),3);
   await page.locator('#rayonAddShelf').click();
   const extra=page.locator('[data-shelf-level="4"]');
@@ -131,7 +138,45 @@ try{
   await check('saved shelf');
   await page.locator('[data-rayon-zoom=compact]').click();assert.equal(await page.locator('#fleRayonPanel').getAttribute('data-zoom'),'compact');await check('shelf compact');
   await page.locator('#fleThemeBtn').click();assert.equal(await page.locator('html').getAttribute('data-fle-theme'),'dark');await check('dark shelf');
-  await page.locator('#rayonFocusBack').click();await page.locator('#rayonIsland').waitFor({state:'visible'});await page.locator('#islandFridge').click();await page.locator('.dlc-module').waitFor({state:'visible'});await check('fridge');
+  await page.locator('#rayonFocusBack').click();
+  await page.locator('#fleRayonSearch').fill('courgette');
+  const locations=page.locator('#rayonBoard .locate');
+  await locations.nth(1).waitFor();
+  assert.equal(await locations.count(),2);
+  assert.equal(await page.locator('#rayonBoard .rayon-result').count(),1);
+  await locations.nth(1).click();
+  assert.equal(await extra.locator('.targeted').getAttribute('data-occurrence'),'2');
+  await secondary.click();
+  await page.locator('#rayonPlaceVisually').click();
+  await page.locator('[data-pick-face="fruits"]').click();
+  await page.locator('#cancelPlacement').click();
+  assert.equal(await extra.locator('.rayon-product').count(),2);
+  await secondary.click();
+  await page.locator('#rayonPlaceVisually').click();
+  await page.locator('[data-pick-face="fruits"]').click();
+  await check('touch placement');
+  if(mobile){
+   const firstRow=page.locator('[data-shelf-level="1"]');
+   await firstRow.locator('.shelf-ruler input').press('End');
+   await page.waitForFunction(()=>document.querySelector('[data-shelf-level="1"] .elevation-scroll').scrollLeft>0);
+   assert.equal(await firstRow.locator('.rayon-product').count(),1);
+  }
+  await page.locator('[data-shelf-level="2"] .eligible').last().click();
+  const destination=page.locator('[data-shelf-level="2"] [data-cell="6"] .targeted');
+  assert.equal(await destination.getAttribute('data-occurrence'),'2');
+  assert.ok(await destination.evaluate(el=>{
+   const tile=el.getBoundingClientRect(),track=el.closest('.elevation-scroll').getBoundingClientRect();
+   return tile.left>=track.left-1&&tile.right<=track.right+1;
+  }));
+  await destination.click();
+  await page.locator('#rayon-details-placement .locate').click();
+  assert.equal(await extra.locator('.targeted').getAttribute('data-occurrence'),'1');
+  assert.equal(await extra.locator('.rayon-product').count(),1);
+  await page.locator('#rayonFocusBack').click();
+  assert.match(await locations.nth(1).innerText(),/Face B · Étagère 2 · Case 6/);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).filter(p=>p.name==='Courgette'&&p.stock===5&&p.secondPlacement?.slot===6).length),1);
+  await page.locator('#rayonShowAll').click();
+  await page.locator('#rayonIsland').waitFor({state:'visible'});await page.locator('#islandFridge').click();await page.locator('.dlc-module').waitFor({state:'visible'});await check('fridge');
   assert.equal(await page.locator('.elevation-shelf').count(),3);
   await page.locator('#rayonAddShelf').click();
   assert.equal(await extra.locator('.slot-empty').count(),3);
@@ -139,6 +184,6 @@ try{
   await extra.locator('.rayon-remove-shelf').click();
   assert.equal(await page.locator('.elevation-shelf').count(),3);
   await page.locator(nav+' [data-view=order]').click();await page.locator('#viewTitle').waitFor({state:'visible'});assert.equal(await page.locator('#viewTitle').textContent(),'Ma commande');await check('order');
-  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, island, two positions, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
+  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
  }
 }finally{await browser.close()}

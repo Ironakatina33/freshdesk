@@ -177,3 +177,50 @@ test('Adding a second position to an automatic suggestion keeps its actual first
  assert.match(diff(first,data)[0].description,/2ᵉ emplacement.*Face A.*2.*2/);
  assert.equal(diff(data,JSON.parse(JSON.stringify(data))).length,0);
 });
+
+test('Rayon: overview and search resolve the actual shelf, including gaps and suggestions',()=>{
+ const data=[product('a',1,2),product('b',6),{id:'p',name:'Pêche',category:'Fruit',status:'active'}];
+ const before=JSON.stringify(data),map=R.shelfMap(data);
+ assert.equal(JSON.stringify(data),before);
+ assert.equal(map.locations.get('p').suggested,true);
+ assert.equal(map.locations.get('p').slot,3);
+ const row=map.shelves.get('fruits')[0];
+ assert.equal(row.slots.get(3),'p');
+ assert.equal(row.occupied.get(2),'a');
+ assert.equal(row.occupied.has(4),false);
+ assert.equal(row.widths.get('a'),2);
+ assert.equal(row.capacity,10);
+ assert.equal(map.shelves.get('fridge').length,3);
+});
+test('Rayon: both addresses resolve to one product after a move to a new shelf',()=>{
+ const data=[product('a',2,2)];
+ updatePlan(data,{id:'a',duplicate:true,zone:'fruits',level:1,slot:8,span:2});
+ const first=R.shelfMap(data);
+ const [primary,copy]=first.byProduct.get('a');
+ assert.equal(primary,'a');assert.equal(first.index.get(copy).secondaryOf,'a');
+ assert.equal(first.locations.get(copy).slot,8);
+ assert.equal(first.shelves.get('fruits')[0].slots.get(8),copy);
+ data[0].rayonLayout=R.changeShelf(data,'fridge','add');
+ updatePlan(data,{id:copy,zone:'fridge',level:4,slot:1,span:2});
+ const next=R.shelfMap(JSON.parse(JSON.stringify(data)));
+ assert.equal(next.byProduct.size,1);
+ assert.equal(next.byProduct.get('a').length,2);
+ assert.equal(next.shelves.get('fridge')[3].occupied.get(2),copy);
+ assert.equal(next.shelves.get('fruits')[0].occupied.has(8),false);
+ assert.equal(next.locations.get('a').slot,2);
+ assert.equal(data[0].stock,10);assert.equal(data[0].qty,2);
+});
+test('Rayon: touch placement proposes only vacant starts that fit a whole basket',()=>{
+ const data=[product('a',3,2),product('b',7,2)];
+ const row=R.shelfMap(data).shelves.get('fruits')[0];
+ assert.deepEqual([...R.freeStarts(row,2)],[1,5,9]);
+ assert.deepEqual([...R.freeStarts(row,2,'a')],[1,2,5,9]);
+ assert.deepEqual([...R.freeStarts(row,3)],[]);
+ assert.deepEqual([...R.freeStarts(row,0)],[]);
+ assert.deepEqual([...R.freeStarts(undefined,1)],[]);
+ for(const width of [1,2,3,6,12]){
+  for(const slot of R.freeStarts(row,width,'a')){
+   assert.ok(R.slotChange(data,{id:'a',zone:'fruits',level:1,slot,span:width}));
+  }
+ }
+});

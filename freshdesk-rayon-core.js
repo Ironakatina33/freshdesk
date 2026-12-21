@@ -68,15 +68,50 @@
   }else return null;
   return next;
  }
- function shelfSlots(products,zone,level){
- products=facings(products);
- const loc=placements(products),entries=products.filter(p=>loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id));
+ function shelfSlots(products,zone,level,prepared){
+ if(!prepared)products=facings(products);
+ const loc=prepared?.locations||placements(products),entries=products.filter(p=>loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id));
  const slots=new Map(),occupied=new Map(),widths=new Map(),rest=[];
  function fits(n,w){for(let i=n;i<n+w;i++)if(occupied.has(i))return false;return true}
  function assign(p,n,w){slots.set(n,p.id);widths.set(p.id,w);for(let i=n;i<n+w;i++)occupied.set(i,p.id)}
  for(const p of entries){const pos=loc.get(p.id),w=widthValue(pos.span);if(pos.slot&&fits(pos.slot,w))assign(p,pos.slot,w);else rest.push(p)}
  for(const p of rest){let n=1,w=widthValue(loc.get(p.id).span);while(!fits(n,w))n++;assign(p,n,w)}
- const max=Math.max(0,...occupied.keys()),base=zone==="legumes"||zone==="fruits"?6:3,saved=layout(products)[zone+":"+level];return {slots,occupied,widths,capacity:Math.max(saved??Math.max(base,max+1),max),max,configured:saved!==undefined}
+ const max=Math.max(0,...occupied.keys()),base=zone==="legumes"||zone==="fruits"?6:3,saved=(prepared?.layout||layout(products))[zone+":"+level];return {slots,occupied,widths,capacity:Math.max(saved??Math.max(base,max+1),max),max,configured:saved!==undefined}
+ }
+ // Use the physical slots for both the overview and search directions. A
+ // suggested placement may only have a sorting order, or a gap before it.
+ function shelfMap(products){
+  const items=facings(products),locations=placements(items),saved=layout(products);
+  const shelves=new Map(),byProduct=new Map(),index=new Map();
+  for(const item of items){
+   index.set(item.id,item);
+   const id=item.secondaryOf||item.id;
+   if(!byProduct.has(id))byProduct.set(id,[]);
+   byProduct.get(id).push(item.id);
+  }
+  for(const zone of slotZones){
+   const count=levelCount(items,zone,saved),rows=[];
+   for(let level=1;level<=count;level++){
+    const row=shelfSlots(items,zone,level,{locations,layout:saved});
+    for(const [slot,id] of row.slots)locations.get(id).slot=slot;
+    rows.push(row);
+   }
+   shelves.set(zone,rows);
+  }
+  return {items,locations,index,byProduct,shelves};
+ }
+ // In touch mode only offer vacant destinations that fit the whole basket.
+ // Existing baskets can still be exchanged through the placement form.
+ function freeStarts(row,width=1,ignoreId=null){
+  if(!row||widthValue(width)!==width)return [];
+  const starts=[];
+  let run=0;
+  for(let n=1;n<=row.capacity;n++){
+   const owner=row.occupied.get(n);
+   run=owner!==undefined&&owner!==ignoreId?0:run+1;
+   if(run>=width&&!row.occupied.has(n-width+1))starts.push(n-width+1);
+  }
+  return starts;
  }
  function slotMove(products,id,zone,level,slot,span,prepared){
  if(!prepared)products=facings(products);
@@ -178,5 +213,5 @@
  const searchText=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").trim();
  const fillLabel=v=>v===0?"Vide · 0 %":v===25?"Moins de 50 %":v===75?"50 à 99 %":v===100?"Plein · 100 %":"Non renseigné";
  const need=p=>p.shelfFill===0||p.shelfFill===25;
- root.FreshDeskRayon=Object.freeze({zones,normalize,secondValue,facings,slotChange,resizeShelf,applyPlan,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,BASE_LEVELS,MAX_LEVELS,levelCount,hasLevel,changeShelf,shelfSlots,slotMove,removeSlot,widthValue,productIcon,searchText,compatibleSlots});
+ root.FreshDeskRayon=Object.freeze({zones,normalize,secondValue,facings,slotChange,resizeShelf,applyPlan,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,BASE_LEVELS,MAX_LEVELS,levelCount,hasLevel,changeShelf,shelfSlots,shelfMap,freeStarts,slotMove,removeSlot,widthValue,productIcon,searchText,compatibleSlots});
 })(typeof window!=="undefined"?window:globalThis);
