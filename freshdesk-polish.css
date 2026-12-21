@@ -71,7 +71,7 @@ html[data-fle-theme=dark] :is(.fle-stock-panel,.order-page) .page-hero :is(.kick
 .table-scroll,.compact-list,.fle-stock-rows,.product-card,.empty{
  background:var(--surface);border:1px solid var(--line);border-radius:var(--round);box-shadow:var(--shadow);min-width:0;
 }
-.table-scroll{overflow:auto;max-width:100%;overscroll-behavior-x:contain}
+.table-scroll{position:relative;isolation:isolate;width:100%;min-width:0;max-width:100%;overflow:auto;overscroll-behavior-x:contain}
 .product-table{width:100%;border-spacing:0;text-align:left;font-size:.9rem;min-width:835px}
 .product-table td,.product-table th{padding:12px 10px;border-bottom:1px solid var(--line2)}
 .product-table :is(td,th):first-child{padding-left:19px;width:26%}
@@ -143,7 +143,7 @@ html[data-fle-theme=dark] :is(.fle-stock-panel,.order-page) .page-hero :is(.kick
  #clearFilters{grid-column:1/-1}
 }
 @media(max-width:1000px){
- .product-table :is(td,th):first-child{position:sticky;left:0;background:var(--surface);max-width:165px;padding-left:9px;box-shadow:3px 0 5px #1231}
+ .product-table :is(td,th):first-child{position:sticky;left:0;background:var(--surface);width:clamp(110px,35vw,160px);max-width:165px;padding-left:9px;box-shadow:3px 0 5px #1231}
  .product-table .product-name .produce{display:none}
 }
 @media(max-width:900px){

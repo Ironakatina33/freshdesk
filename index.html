@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="freshdesk-stock.css?v=3.0.0">
 <link rel="stylesheet" href="freshdesk-insights.css?v=3.0.0">
 <link rel="stylesheet" href="freshdesk-rayon.css?v=3.0.0">
-<link rel="stylesheet" href="freshdesk-polish.css?v=3.0.0">
+<link rel="stylesheet" href="freshdesk-polish.css?v=3.0.1">
 <script>try{document.documentElement.dataset.fleTheme=localStorage.getItem('freshdesk.theme.v5')||'light'}catch{}</script>
 </head><body>
 <div class="shell">
@@ -92,7 +92,7 @@
     </div>
     <p class="fle-table-hint" hidden>Fais défiler le tableau horizontalement.</p>
     <div id="tableView" class="table-scroll" role="region" aria-label="Tableau des produits, défilement horizontal" tabindex="0">
-     <table class="product-table"><thead><tr><th>Produit</th><th>Type</th><th>Saisons</th><th>Réserve</th><th>Rayon</th><th>Commande</th><th><span class="sr-only">Modifier</span></th></tr></thead><tbody id="productRows"></tbody></table>
+     <table class="product-table"><thead><tr><th>Produit</th><th>Type</th><th>Saisons</th><th>Réserve</th><th>Rayon</th><th>Commande</th><th scope="col" aria-label="Modifier"></th></tr></thead><tbody id="productRows"></tbody></table>
     </div>
     <div id="alternateView" class="hidden"></div>
     <div id="empty" class="empty hidden"><span data-icon="search"></span><h2 id="emptyTitle"></h2><p id="emptyText"></p><button id="emptyAction"></button></div>
