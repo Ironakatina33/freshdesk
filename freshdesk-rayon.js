@@ -44,7 +44,7 @@ function changeView(next){open=next;document.body.classList.toggle("fle-rayon-mo
 let plan,placing=null,highlight=null,returnTo=null,queryHits=[],hitIndex=-1;
 const zones=()=>[...R().zones,fridgeZone];
 const zoneName=id=>id==="fridge"?"Frigo":R().zones.find(z=>z.id===id)?.short||"Non placé";
-const modeNames={all:"Tous les produits",low:"À remplir",refill:"Réassort possible",empty:"Rayon vide",unknown:"À vérifier",unplaced:"Non placés"};
+const modeNames={all:"Tous les produits",low:"À remplir",refill:"Réassort possible",blocked:"Réassort bloqué",empty:"Rayon vide",unknown:"À vérifier",unplaced:"Non placés"};
 const query=()=>R().searchText($("fleRayonSearch").value);
 const symbol=name=>{
  const paths={next:"m9 6 6 6-6 6",prev:"m15 6-6 6 6 6",arrow:"M5 12h14m-6-6 6 6-6 6",
@@ -116,15 +116,19 @@ function matches(p,loc,q){
  if(q&&!R().searchText([p.name,p.category,p.note].join(" ")).includes(q))return false;
  if(mode==="low")return R().need(p);
  if(mode==="refill")return canRefill(p);
+ if(mode==="blocked")return blockedRefill(p);
  if(mode==="empty")return p.shelfFill===0;
  if(mode==="unknown")return p.shelfFill==null;
  if(mode==="unplaced")return loc.zone==="unplaced";
  return true;
 }
 const canRefill=p=>p.status==="active"&&R().need(p)&&p.stock>0&&plan.locations.get(p.id)?.zone!=="unplaced";
+const blockedRefill=p=>p.status==="active"&&R().need(p)&&!canRefill(p);
+const byFill=(a,b)=>a.shelfFill-b.shelfFill||a.name.localeCompare(b.name,"fr",{numeric:true});
 function ranked(a,b){
+ if(mode==="blocked"||mode==="refill")return byFill(a,b);
  const score=p=>R().need(p)?(p.stock>0?0:4)+(p.shelfFill===0?0:1):p.shelfFill==null?6:8;
- return (mode==="low"||mode==="refill"?score(a)-score(b):0)||a.name.localeCompare(b.name,"fr",{numeric:true});
+ return (mode==="low"?score(a)-score(b):0)||a.name.localeCompare(b.name,"fr",{numeric:true});
 }
 function card(p,loc){
  const b=button("",()=>details(p.id),"rayon-product "+fillClass(p.shelfFill));
@@ -166,7 +170,9 @@ function resultRow(p){
  const row=E("article","rayon-result");
  const main=button("",()=>details(p.id),"rayon-product result-name "+fillClass(p.shelfFill));
  const text=E("span","result-copy");
- text.append(E("strong","",p.name),E("small","",known(p)?p.stock+" "+p.unit+" en réserve":"Réserve à compter"));
+ const stock=!known(p)?"Réserve à compter":p.stock===0?"Réserve vide":p.stock+" "+p.unit+" en réserve";
+ text.append(E("strong","",p.name),E("small","",stock));
+ if(blockedRefill(p)&&p.qty>0)text.append(E("small","","Commande · "+p.qty+" "+p.unit));
  if(p.status==="paused")text.append(E("small","rayon-proposed","En pause"));
  else if(plan.locations.get(p.id)?.suggested)text.append(E("small","rayon-proposed","Placement proposé"));
  main.append(productArt(p),text);row.append(main);
@@ -223,10 +229,11 @@ function faceButton(zone,items){
  const varied=new Set();
  for(const p of items){
   const node=productArt(p),key=node.firstElementChild.className;
-  if(varied.has(key))continue;
+  if(node.firstElementChild.classList.contains("generic")||varied.has(key))continue;
   varied.add(key);art.append(node);if(varied.size===4)break;
  }
  if(!items.length)art.append(E("span","face-empty","Aucun produit"));
+ else if(!art.childElementCount)art.append(productArt(items[0]));
  const numbers=E("span","face-numbers");
  numbers.append(E("span","",refs+" réf."));
  if(low)numbers.append(E("strong","",low+" à remplir"));
@@ -257,19 +264,30 @@ function drawIsland(products){
   if(zone.id===fridge){group.classList.add("with-fridge");group.append(fridgeButton)}
   group.append(faceButton(zone,atFace(zone.id)));map.append(group);
  }
- const priority=products.filter(canRefill)
-  .sort((a,b)=>a.shelfFill-b.shelfFill||a.name.localeCompare(b.name,"fr"));
+ const priority=products.filter(canRefill).sort(byFill);
+ const waiting=products.filter(blockedRefill).sort(byFill);
  const routes=$("rayonPriorities");
  routes.replaceChildren();
  const shortcut=button("",()=>{openFace("fridge");jumpDlc()},"dlc-shortcut");
  const desc=E("span");desc.append(E("strong","","Dates courtes"),E("small","",urgent?window.FreshUI.count(urgent,"lot")+" à vérifier":lots.length?window.FreshUI.count(lots.length,"lot")+" en suivi":"Aucun lot en suivi"));
  shortcut.append(symbol("snow"),desc,symbol("next"));
- const head=E("div","priority-head");
- head.append(E("h3","","Réassort possible"),E("strong","",String(priority.length)));
- routes.append(shortcut,head);
- if(!priority.length)routes.append(E("p","rayon-sub","Aucun produit à remplir avec du stock en réserve."));
- for(const p of priority.slice(0,4))routes.append(resultRow(p));
- if(priority.length>4)routes.append(button("Voir tout le réassort",()=>{setMode("refill");chooseFace("all",true)},"text-btn"));
+ routes.append(shortcut);
+ function group(key,items,limit){
+  const block=E("section","refill-group "+key);
+  const head=E("div","priority-head");
+  head.append(E("h3","",modeNames[key]),E("strong","",String(items.length)));
+  block.append(head);
+  if(!items.length)block.append(E("p","rayon-sub",waiting.length?"Aucun réassort possible pour le moment.":"Aucun produit à remplir."));
+  for(const p of items.slice(0,limit))block.append(resultRow(p));
+  if(items.length>limit){
+   const more=button("Voir les "+items.length+" produits",()=>{setMode(key);chooseFace("all",true)},"text-btn");
+   more.setAttribute("aria-label",modeNames[key]+" · "+more.textContent);
+   block.append(more);
+  }
+  routes.append(block);
+ }
+ group("refill",priority,waiting.length?3:4);
+ if(waiting.length)group("blocked",waiting,priority.length?2:4);
 }
 function render(){
  if(!open)return;
@@ -731,7 +749,7 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
   </div>
   <div id="rayonFilters" class="filters" hidden>
    <label>Emplacement<select id="rayonZone"><option value="all">Toutes les faces</option></select></label>
-   <label>Remplissage<select id="rayonFilter" aria-label="Filtrer les produits"><option value="all">Tous</option><option value="low">À remplir</option><option value="refill">Réassort possible</option><option value="empty">Vide</option><option value="unknown">À vérifier</option><option value="unplaced">Non placés</option></select></label>
+   <label>Remplissage<select id="rayonFilter" aria-label="Filtrer les produits"><option value="all">Tous</option><option value="low">À remplir</option><option value="refill">Réassort possible</option><option value="blocked">Réassort bloqué</option><option value="empty">Vide</option><option value="unknown">À vérifier</option><option value="unplaced">Non placés</option></select></label>
    <label class="rayon-check"><input type="checkbox" id="rayonActive" checked> Actifs uniquement</label>
    <button type="button" class="text-btn" id="resetRayon">Réinitialiser</button>
   </div>

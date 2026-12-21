@@ -131,6 +131,9 @@ html[data-fle-theme=dark] .fridge-button.urgent small{color:#f6bf8c}
 .dlc-shortcut small{display:block;font-weight:640;margin-top:3px}
 .dlc-shortcut .rayon-icon:first-child svg{width:26px;height:26px}
 .priority-head{padding-block:18px 6px}
+.refill-group.blocked{margin-top:15px;border-top:1px solid var(--line)}
+.blocked .priority-head strong{color:var(--bad)}
+.blocked .result-copy small:first-of-type{color:var(--warn);font-weight:760}
 .priority-head strong{font-size:.865rem;color:var(--accent)}
 .rayon-results-head{margin:16px 0 13px}
 .rayon-results-head>span{font-size:.9rem;font-weight:680;color:var(--muted)}

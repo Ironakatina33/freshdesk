@@ -84,6 +84,15 @@ try{
   assert.match(await rows.innerText(),/Courgette/);
   await check('filtered stock');
   await page.locator(nav+' [data-rayon-open]').click();await page.locator('#rayonIsland').waitFor({state:'visible'});await check('island');
+  assert.equal(await page.locator('#rayonPriorities .refill .rayon-result').count(),0);
+  const waiting=page.locator('#rayonPriorities .blocked .rayon-result');
+  assert.equal(await waiting.count(),1);
+  assert.match(await waiting.innerText(),/Pêche bio/);
+  assert.match(await waiting.innerText(),/Réserve vide/);
+  await page.locator('#rayonFilterToggle').click();
+  await page.locator('#rayonFilter').selectOption('blocked');
+  assert.equal(await page.locator('#rayonBoard .rayon-result').count(),1);
+  await page.locator('#rayonShowAll').click();
   await page.locator('#fleRayonSearch').fill('courgette');
   await page.locator('#rayonOverview').waitFor({state:'hidden'});
   assert.equal(await page.locator('#rayonBoard .rayon-product').count(),1);
