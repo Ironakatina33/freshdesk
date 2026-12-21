@@ -104,3 +104,76 @@ test('Adding an empty shelf creates a single history entry for the face',()=>{
  assert.match(changes[0].description,/3 → 4 étagères/);
  assert.equal(diff(updated,JSON.parse(JSON.stringify(updated))).length,0);
 });
+
+function updatePlan(data,action){
+ const plan=R.slotChange(data,action);
+ assert.ok(plan,'valid position expected for '+JSON.stringify(action));
+ assert.equal(R.applyPlan(data,plan),true);
+}
+test('Two separate baskets can share one product without changing orders or inventory',()=>{
+ const data=[product('a',1,2),product('b',4)];
+ updatePlan(data,{id:'a',duplicate:true,zone:'fruits',level:1,slot:6,span:3});
+ assert.equal(data.length,2);
+ assert.equal(data[0].stock,10);assert.equal(data[0].qty,2);
+ assert.equal(data[0].shelfPlacement.slot,1);
+ assert.equal(data[0].secondPlacement.slot,6);
+ const saved=JSON.parse(JSON.stringify(data));
+ const other=R.facings(saved).find(p=>p.secondaryOf==='a');
+ const plan=R.shelfSlots(saved,'fruits',1);
+ assert.equal(plan.occupied.get(2),'a');
+ assert.equal(plan.slots.get(4),'b');
+ assert.equal(plan.slots.get(6),other.id);assert.equal(plan.occupied.get(8),other.id);
+ assert.equal(plan.widths.get(other.id),3);
+ assert.equal(R.resizeShelf(saved,'fruits',1,7),null);
+ assert.ok(R.applyPlan(saved,R.resizeShelf(saved,'fruits',1,8)));
+ assert.equal(saved[0].secondPlacement.slot,6);
+ updatePlan(saved,{id:other.id,zone:'fruits',level:1,slot:5,span:1});
+ assert.equal(saved[0].shelfPlacement.slot,1);
+ assert.equal(saved[0].secondPlacement.slot,5);
+ assert.equal(saved[0].secondPlacement.span,undefined);
+ updatePlan(saved,{id:'a',remove:true});
+ assert.equal(saved[0].shelfPlacement.slot,5);assert.equal(saved[0].secondPlacement,null);
+ assert.equal(R.shelfSlots(saved,'fruits',1).slots.get(5),'a');
+ assert.equal(saved[0].stock,10);
+});
+test('A second facing protects its own shelf and can be removed or swapped independently',()=>{
+ const data=[product('a',2),product('b',4,1,'legumes')];
+ data[0].rayonLayout=R.changeShelf(data,'fridge','add');
+ updatePlan(data,{id:'a',duplicate:true,zone:'fridge',level:4,slot:1});
+ const other=R.facings(data).find(p=>p.secondaryOf==='a');
+ assert.equal(R.changeShelf(data,'fridge','remove'),null);
+ assert.equal(R.levelCount(data.map(p=>({...p,rayonLayout:{}})),'fridge'),4);
+ updatePlan(data,{id:'b',zone:'fridge',level:4,slot:1});
+ assert.equal(data[1].shelfPlacement.zone,'fridge');
+ assert.equal(data[0].secondPlacement.zone,'legumes');
+ assert.equal(data[0].secondPlacement.slot,4);
+ assert.equal(data[0].shelfPlacement.zone,'fruits');
+ updatePlan(data,{id:other.id,remove:true});
+ assert.equal(data[0].secondPlacement,null);
+ assert.equal(data[0].shelfPlacement.slot,2);
+ assert.equal(data[0].qty,2);assert.equal(data[0].stock,10);
+});
+test('Duplication rejects overlapping, invalid, occupied and third positions',()=>{
+ const data=[product('a',1,2),product('b',4)];
+ const copy={id:'a',zone:'fruits',level:1,duplicate:true};
+ for(const slot of [0,1,2,4,11,1.3])assert.equal(R.slotChange(data,{...copy,slot}),null);
+ assert.equal(R.slotChange(data,{...copy,level:5,slot:1}),null);
+ assert.equal(R.slotChange(data,{...copy,slot:3,span:2}),null);
+ assert.equal(R.secondValue({zone:'fruits',level:1,slot:2,order:1},data[0].shelfPlacement),null);
+ updatePlan(data,{...copy,slot:3});
+ assert.equal(R.slotChange(data,{...copy,slot:6}),null);
+ assert.equal(R.slotChange(data,{...copy,id:R.facings(data).at(-1).id,slot:6}),null);
+ assert.equal(data.length,2);
+});
+test('Adding a second position to an automatic suggestion keeps its actual first cell and records history',()=>{
+ const data=[{...product('a',2),shelfPlacement:null,status:'active'},product('b',1)];
+ const suggested=R.shelfSlots(data,'fruits',1).slots;
+ assert.equal(suggested.get(2),'a');
+ updatePlan(data,{id:'a',duplicate:true,zone:'legumes',level:2,slot:2});
+ assert.equal(data[0].shelfPlacement.slot,2);assert.equal(data[0].secondPlacement.level,2);
+ const js=read('freshdesk-history.js');
+ const diff=runInNewContext(js.slice(js.indexOf('function diff('),js.indexOf('function dateLabel('))+'\ndiff',{window:host});
+ const first=data.map(p=>({...p,secondPlacement:null}));
+ assert.match(diff(first,data)[0].description,/2ᵉ emplacement.*Face A.*2.*2/);
+ assert.equal(diff(data,JSON.parse(JSON.stringify(data))).length,0);
+});

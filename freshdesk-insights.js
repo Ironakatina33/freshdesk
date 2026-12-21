@@ -46,14 +46,14 @@
   const unit=esc(p.unit);
   return '<div class="fle-ins-kpis">'+
    totalCard('Stock en réserve',known(p)?fr.format(p.stock):'—',known(p)?unit:'À inventorier','is-hero')+
-   totalCard('Remplissage du rayon',shelfLabel(p),'Indication visuelle · sans impact sur le stock','is-shelf')+
-   totalCard('Quantité commandée*',fr.format(all.ordered),unit+' marqués envoyés')+
+   totalCard('Remplissage du rayon',shelfLabel(p),'Estimation visuelle','is-shelf')+
+   totalCard('Commandés*',fr.format(all.ordered),unit+' marqués envoyés')+
    totalCard('Réceptionnés',fr.format(all.received),unit+' reçus')+
    totalCard('Sorties saisies',fr.format(all.exit),unit+' déclarés')+
    totalCard('Pertes / casse',fr.format(all.waste),unit+' déclarés','is-warn')+
    totalCard('Délai en stock',avg!==null?fr.format(avg)+' j':'—',avg!==null?'Estimation FIFO · '+all.rotationUnits+' '+unit+' suivis':'Ancienneté inconnue')+
    '</div>'+
-   '<p class="fle-ins-subnote">* « Commandés » signifie <strong>marqués envoyés dans FLE</strong>, pas transmis automatiquement au fournisseur. Les sorties ne sont pas des ventes de caisse. '+(coverage===null?'La couverture de stock sera estimée après plusieurs sorties sur au moins 7 jours.':'Au rythme des sorties saisies, le stock couvre environ <strong>'+fr.format(coverage)+' jour(s)</strong>.')+'</p>';
+   '<p class="fle-ins-subnote">* Commandes marquées comme envoyées. Le bon reste à transmettre au fournisseur. Seules les sorties saisies sont comptées. '+(coverage===null?'La couverture de stock sera estimée après plusieurs sorties sur au moins 7 jours.':'Au rythme des sorties saisies, le stock couvre environ <strong>'+fr.format(coverage)+' jour(s)</strong>.')+'</p>';
  }
  function chartBars(title,rows,keys){
   const values=rows.map(r=>keys.map(k=>Number(r[k]||0)));
@@ -137,8 +137,8 @@
   if(!p){dialog.close();return}
   const rows=monthRows(p),sum=A().totals(rows);
   $('fleInsightsProduct').textContent=p.name;
-  $('fleInsightsCategory').textContent=p.category+' · '+p.unit;
-  $('fleInsightsEmoji').textContent=p.category==='Fruit'?'🍎':'🥬';
+  $('fleInsightsCategory').textContent=p.category+' · '+p.unit+' · '+(p.status==='paused'?'En pause':'Actif');
+  $('fleInsightsEmoji').innerHTML=window.FreshUI.art(p);
   $('fleInsightsStatus').innerHTML=currentPill(p);
   $('fleInsightsBody').innerHTML=content(p,rows,sum);
   $('fleInsightsRange').value=period;
@@ -149,6 +149,8 @@
   const adjust=$('fleInsightsAdjust');
   adjust.hidden=!!state.server&&!state.admin;
   adjust.disabled=!!state.saving||!!state.conflict;
+  $('fleInsightsEdit').hidden=adjust.hidden;
+  $('fleInsightsEdit').disabled=adjust.disabled;
   $('fleInsightsScope').textContent=period==='3m'?'3 derniers mois':period==='12m'?'12 derniers mois':period==='year'?'Année '+new Date().getFullYear():'Historique disponible';
  }
  function openProduct(id){
@@ -156,6 +158,7 @@
   const dialog=$('fleInsightsDialog');
   if(!dialog)return;
   if(!dialog.open)dialog.showModal();
+  $('fleInsightsBody').scrollTop=0;
   update();
  }
  function mount(){
@@ -163,10 +166,10 @@
   const dialog=document.createElement('dialog');
   dialog.id='fleInsightsDialog';dialog.className='fle-insights-dialog';dialog.setAttribute('aria-labelledby','fleInsightsProduct');
   dialog.innerHTML='<header class="fle-insights-header"><div class="fle-insights-product-head">'+
-   '<span class="fle-insights-emoji" id="fleInsightsEmoji" aria-hidden="true">🍎</span>'+
-   '<div><small>FICHE PRODUIT · FRESHDESK</small><h2 id="fleInsightsProduct">Produit</h2>'+
+   '<span class="fle-insights-emoji" id="fleInsightsEmoji" aria-hidden="true"></span>'+
+   '<div><small>Fiche produit</small><h2 id="fleInsightsProduct">Produit</h2>'+
    '<p id="fleInsightsCategory"></p><div id="fleInsightsStatus"></div></div></div>'+
-   '<button class="fle-insights-close" type="button" aria-label="Fermer la fiche">✕</button></header>'+
+   '<button class="fle-insights-close" type="button" aria-label="Fermer la fiche" data-icon="close"></button></header>'+
    '<div class="fle-insights-toolbar"><div class="fle-insights-tabs" role="tablist" aria-label="Sections du produit">'+
    '<button role="tab" type="button" data-insights-tab="overview">Aperçu</button>'+
    '<button role="tab" type="button" data-insights-tab="trends">Statistiques</button>'+
@@ -176,12 +179,15 @@
    '<option value="year">Cette année</option><option value="all">Tout</option></select></label></div>'+
    '<div id="fleInsightsBody" class="fle-insights-body"></div>'+
    '<footer class="fle-insights-footer"><small id="fleInsightsScope">12 derniers mois</small>'+
-   '<div><button type="button" id="fleInsightsAdjust" class="fle-insights-adjust">Ajuster le stock</button>'+
+   '<div><button type="button" id="fleInsightsEdit" data-icon="edit">Modifier</button><button type="button" id="fleInsightsAdjust" class="fle-insights-adjust">Ajuster le stock</button>'+
    '<button type="button" class="fle-insights-close fle-insights-done">Fermer</button></div></footer>';
   document.body.appendChild(dialog);
   dialog.querySelectorAll('.fle-insights-close').forEach(b=>b.addEventListener('click',()=>dialog.close()));
-  dialog.querySelectorAll('[data-insights-tab]').forEach(b=>b.addEventListener('click',()=>{section=b.dataset.insightsTab;update()}));
+  dialog.querySelectorAll('[data-insights-tab]').forEach(b=>b.addEventListener('click',()=>{section=b.dataset.insightsTab;update();$('fleInsightsBody').scrollTop=0}));
   $('fleInsightsRange').addEventListener('change',e=>{period=e.target.value;update()});
+  $('fleInsightsEdit').addEventListener('click',()=>{
+   const id=currentId;dialog.close();window.dispatchEvent(new CustomEvent('fle:product-edit',{detail:{id}}));
+  });
   $('fleInsightsAdjust').addEventListener('click',()=>{
    const id=currentId;dialog.close();window.dispatchEvent(new CustomEvent('fle:stock-edit',{detail:{id}}));
   });

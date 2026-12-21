@@ -7,7 +7,31 @@
  const valid=v=>v&&typeof v==="object"&&validLevel(v.level)&&(slotZones.includes(v.zone)||v.zone==="unplaced"&&v.level<=BASE_LEVELS)&&Number.isInteger(v.order)&&v.order>=0&&v.order<=3000;
  const widthValue=v=>Number.isInteger(v)&&v>=1&&v<=12?v:1;
  const normalize=v=>valid(v)?{zone:v.zone,level:v.level,order:v.order,...(Number.isInteger(v.slot)&&v.slot>=1&&v.slot<=3000?{slot:v.slot}:{}),...(widthValue(v.span)>1?{span:v.span}:{})}:null;
- function placements(products){const result=new Map(),groups=new Map();for(const p of products){const loc=normalize(p.shelfPlacement);if(loc){result.set(p.id,{...loc,suggested:false});continue}if(p.status==="paused"){result.set(p.id,{zone:"unplaced",level:1,order:0,suggested:true});continue}const z=p.category==="Légume"?"legumes":"fruits";if(!groups.has(z))groups.set(z,[]);groups.get(z).push(p)}
+ // A second facing is a position on the same product. Only the plan sees
+ // the extra identity; inventory, history and orders keep one product row.
+ function secondValue(value,primary){
+  const first=normalize(primary),second=normalize(value);
+  if(!first?.slot||!second?.slot||first.zone==="unplaced"||second.zone==="unplaced")return null;
+  if(second.slot+widthValue(second.span)-1>3000)return null;
+  if(first.zone===second.zone&&first.level===second.level&&
+   first.slot<second.slot+widthValue(second.span)&&second.slot<first.slot+widthValue(first.span))return null;
+  return second;
+ }
+ function extraId(products,id){
+  let key="second:"+id;
+  while(products.some(p=>p.id===key))key=":"+key;
+  return key;
+ }
+ function facings(products){
+  if(products.some(p=>p.secondaryOf)||!products.some(p=>p.secondPlacement))return products;
+  const list=products.slice();
+  for(const p of products){
+   const pos=secondValue(p.secondPlacement,p.shelfPlacement);
+   if(pos)list.push({...p,id:extraId(list,p.id),secondaryOf:p.id,shelfPlacement:pos,secondPlacement:null});
+  }
+  return list;
+ }
+ function placements(products){products=facings(products);const result=new Map(),groups=new Map();for(const p of products){const loc=normalize(p.shelfPlacement);if(loc){result.set(p.id,{...loc,suggested:false});continue}if(p.status==="paused"){result.set(p.id,{zone:"unplaced",level:1,order:0,suggested:true});continue}const z=p.category==="Légume"?"legumes":"fruits";if(!groups.has(z))groups.set(z,[]);groups.get(z).push(p)}
  // Adding a shelf must never reshuffle the existing placement suggestions.
  for(const [zone,items] of groups){items.sort((a,b)=>a.name.localeCompare(b.name,"fr")||a.id.localeCompare(b.id));const capacity=Math.max(1,Math.ceil(items.length/BASE_LEVELS));items.forEach((p,i)=>result.set(p.id,{zone,level:Math.min(BASE_LEVELS,Math.floor(i/capacity)+1),order:1000+i,suggested:true}))}return result}
  function move(products,id,zone,level,beforeId=null){if(!products.some(p=>p.id===id)||!normalize({zone,level,order:0})||(zone!=="unplaced"&&!hasLevel(products,zone,level)))return null;const loc=placements(products),target=products.filter(p=>p.id!==id&&loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id)).map(p=>p.id);let i=beforeId?target.indexOf(beforeId):-1;if(i<0)i=target.length;target.splice(i,0,id);return target.map((id,order)=>({id,placement:{zone,level,order}}))}
@@ -25,6 +49,7 @@
   return {};
  }
  function levelCount(products,zone,saved=layout(products)){
+  products=facings(products);
   if(!slotZones.includes(zone))return 0;
   let count=BASE_LEVELS;
   for(let i=BASE_LEVELS+1;i<=MAX_LEVELS;i++)if(saved[zone+":"+i])count=i;
@@ -44,6 +69,7 @@
   return next;
  }
  function shelfSlots(products,zone,level){
+ products=facings(products);
  const loc=placements(products),entries=products.filter(p=>loc.get(p.id)?.zone===zone&&loc.get(p.id)?.level===level).sort((a,b)=>loc.get(a.id).order-loc.get(b.id).order||a.id.localeCompare(b.id));
  const slots=new Map(),occupied=new Map(),widths=new Map(),rest=[];
  function fits(n,w){for(let i=n;i<n+w;i++)if(occupied.has(i))return false;return true}
@@ -53,6 +79,7 @@
  const max=Math.max(0,...occupied.keys()),base=zone==="legumes"||zone==="fruits"?6:3,saved=layout(products)[zone+":"+level];return {slots,occupied,widths,capacity:Math.max(saved??Math.max(base,max+1),max),max,configured:saved!==undefined}
  }
  function slotMove(products,id,zone,level,slot,span,prepared){
+ if(!prepared)products=facings(products);
  if(!products.some(p=>p.id===id)||!hasLevel(products,zone,level)||!Number.isInteger(slot)||slot<1||slot>3000)return null;
  const loc=prepared?.loc||placements(products),src=loc.get(id),dst=prepared?.dst||shelfSlots(products,zone,level),same=src.zone===zone&&src.level===level,from=same?dst:slotZones.includes(src.zone)?(prepared?.from||shelfSlots(products,src.zone,src.level)):null;
  if(span!==undefined&&(!Number.isInteger(span)||span<1||span>12))return null;
@@ -71,7 +98,77 @@
  result.set(id,make(id,zone,level,slot,w));return [...result.values()]
  }
  function removeSlot(products,id){const src=placements(products).get(id);if(!src)return null;let result=[{id,placement:{zone:"unplaced",level:1,order:0,...(widthValue(src.span)>1?{span:src.span}:{})}}];if(slotZones.includes(src.zone)){const plan=shelfSlots(products,src.zone,src.level);for(const [slot,pid] of plan.slots)if(pid!==id)result.push({id:pid,placement:{zone:src.zone,level:src.level,order:slot-1,slot,...(plan.widths.get(pid)>1?{span:plan.widths.get(pid)}:{})}})}return result}
- function compatibleSlots(products,id,zone,level,span){const loc=placements(products),src=loc.get(id);if(!src||!slotZones.includes(zone))return [];const dst=shelfSlots(products,zone,level),from=slotZones.includes(src.zone)?shelfSlots(products,src.zone,src.level):null;return Array.from({length:dst.capacity},(_,i)=>!!slotMove(products,id,zone,level,i+1,span,{loc,dst,from}))}
+ function compatibleSlots(products,id,zone,level,span){products=facings(products);const loc=placements(products),src=loc.get(id);if(!src||!slotZones.includes(zone))return [];const dst=shelfSlots(products,zone,level),from=slotZones.includes(src.zone)?shelfSlots(products,src.zone,src.level):null;return Array.from({length:dst.capacity},(_,i)=>!!slotMove(products,id,zone,level,i+1,span,{loc,dst,from}))}
+ // Freeze a shelf's actual start slots, including any suggested positions.
+ function positionsOn(plan,zone,level){
+  return Array.from(plan.slots,([slot,id])=>({id,placement:{
+   zone,level,order:slot-1,slot,...(plan.widths.get(id)>1?{span:plan.widths.get(id)}:{})
+  }}));
+ }
+ function combinePositions(products,list,moves){
+  const next=new Map(moves.map(m=>[m.id,m.placement]));
+  const extras=new Map(list.filter(p=>p.secondaryOf).map(p=>[p.secondaryOf,p]));
+  const updates=[];
+  for(const p of products){
+   const extra=extras.get(p.id);
+   if(!next.has(p.id)&&!(extra&&next.has(extra.id)))continue;
+   let first=normalize(next.get(p.id)||p.shelfPlacement);
+   let second=extra?normalize(next.get(extra.id)||extra.shelfPlacement):null;
+   if(second?.zone==="unplaced")second=null;
+   if(first?.zone==="unplaced"&&second){first=second;second=null}
+   if(!first||second&&!secondValue(second,first))return null;
+   updates.push({id:p.id,placement:first,secondPlacement:second});
+  }
+  return updates;
+ }
+ // Validate a move, a second placement or a removal against a single snapshot.
+ function slotChange(products,d){
+  const {id,zone,level,slot,span}=d;
+  let list=facings(products);
+  const p=list.find(p=>p.id===id),origin=placements(list).get(id);
+  if(!p||!origin)return null;
+  const saved=layout(products),moves=[];
+  const keepSize=pos=>{
+   if(!pos||pos.zone==="unplaced")return;
+   const plan=shelfSlots(list,pos.zone,pos.level);
+   saved[pos.zone+":"+pos.level]=plan.capacity;
+   return plan;
+  };
+  const source=keepSize(origin);
+  if(!d.remove){
+   if(!hasLevel(list,zone,level))return null;
+   keepSize(d);
+  }
+  let key=id;
+  if(d.duplicate){
+   if(d.remove||!source||p.secondaryOf||p.secondPlacement)return null;
+   moves.push(...positionsOn(source,origin.zone,origin.level));
+   key=extraId(list,id);
+   // An unplaced source cannot exchange with an occupied position.
+   list=[...list,{...p,id:key,secondaryOf:id,shelfPlacement:{zone:"unplaced",level:1,order:0}}];
+  }
+  const changes=d.remove?removeSlot(list,key):slotMove(list,key,zone,level,slot,span);
+  if(!changes)return null;
+  const updates=combinePositions(products,list,[...moves,...changes]);
+  return updates?{updates,layout:saved}:null;
+ }
+ function resizeShelf(products,zone,level,capacity){
+  if(!hasLevel(products,zone,level)||!Number.isInteger(capacity)||capacity<1||capacity>3000)return null;
+  const list=facings(products),plan=shelfSlots(list,zone,level);
+  if(capacity<plan.max)return null;
+  const updates=combinePositions(products,list,positionsOn(plan,zone,level));
+  return updates?{updates,layout:{...layout(products),[zone+":"+level]:capacity}}:null;
+ }
+ function applyPlan(products,plan){
+  if(!plan)return false;
+  const moves=new Map(plan.updates.map(m=>[m.id,m]));
+  for(const p of products){
+   const move=moves.get(p.id);
+   if(move){p.shelfPlacement=move.placement;p.secondPlacement=move.secondPlacement}
+   p.rayonLayout={...plan.layout};
+  }
+  return true;
+ }
  const faceValue=v=>zones.some(z=>z.id===v)?v:null;
  const fridgeFace=products=>products.map(p=>faceValue(p.rayonFridgeFace)).find(Boolean)||"fruits";
  const dateValue=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&!isNaN(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v?v:null;
@@ -81,5 +178,5 @@
  const searchText=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("fr").trim();
  const fillLabel=v=>v===0?"Vide · 0 %":v===25?"Moins de 50 %":v===75?"50 à 99 %":v===100?"Plein · 100 %":"Non renseigné";
  const need=p=>p.shelfFill===0||p.shelfFill===25;
- root.FreshDeskRayon=Object.freeze({zones,normalize,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,BASE_LEVELS,MAX_LEVELS,levelCount,hasLevel,changeShelf,shelfSlots,slotMove,removeSlot,widthValue,productIcon,searchText,compatibleSlots});
+ root.FreshDeskRayon=Object.freeze({zones,normalize,secondValue,facings,slotChange,resizeShelf,applyPlan,placements,move,fillLabel,need,faceValue,fridgeFace,dateValue,dlcValue,dateStatus,layoutValue,layout,BASE_LEVELS,MAX_LEVELS,levelCount,hasLevel,changeShelf,shelfSlots,slotMove,removeSlot,widthValue,productIcon,searchText,compatibleSlots});
 })(typeof window!=="undefined"?window:globalThis);

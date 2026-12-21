@@ -24,7 +24,47 @@ try{
   await check('catalogue');
   if(mobile){await page.locator('#fleMobileMore').click();await page.locator('#fleMoreDialog[open]').waitFor();await page.locator('#fleMoreClose').click()}
   const nav=mobile?'.fle-mobile-nav':'.side';
+  if(mobile){
+   const columns=await page.locator(nav).evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+   assert.equal(columns,5,'All five destinations share the full width');
+  }
+  for(const layout of ['cards','table','list']){
+   await page.locator('[data-layout='+layout+']').click();
+   assert.equal(await page.locator('.product-name').count(),4);
+   await check('catalogue '+layout);
+  }
+  await page.locator('#filtersBtn').click();
+  await page.locator('#status').selectOption('active');
+  await page.locator('#filtersBtn').click();
+  await page.locator('#search').fill('courgette');
+  assert.equal(await page.locator('.list-line').count(),1);
+  await page.locator('.product-name').click();
+  await page.locator('#fleInsightsEdit').click();
+  assert.equal(await page.locator('#productForm [name=name]').inputValue(),'Courgette');
+  await page.locator('#closeEdit').click();
+  await page.locator('[data-qty=plus]').click();
+  await page.locator(mobile?'#cartShortcut':nav+' [data-view=order]').click();
+  assert.equal(await page.locator('#search').inputValue(),'');
+  assert.equal(await page.locator('#status').inputValue(),'all');
+  assert.equal(await page.locator('[data-qty-input]').inputValue(),'1');
+  await page.locator('#orderActions').click();
+  assert.ok(await page.locator('#fleStockMarkSent').isVisible());
+  await page.locator('#closeOrder').click();
+  await check('order with quantity');
+  await page.locator('[data-qty=minus]').click();
+  assert.ok(await page.locator('#emptyAction').isVisible());
+  await page.locator('#emptyAction').click();
+  assert.equal(await page.locator('#search').inputValue(),'courgette');
+  assert.equal(await page.locator('#status').inputValue(),'active');
+  await page.locator('#resetResults').click();
+  assert.equal(await page.locator('.list-line').count(),4);
   await page.locator(nav+' [data-stock-open]').click();await page.locator('#fleStockPanel').waitFor({state:'visible'});await check('stock');
+  const stockColumns=await page.locator('.fle-stock-filters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  assert.equal(stockColumns,mobile?2:4,'Filters must have room for the label');
+  await page.locator('[data-inventory=low]').click();
+  assert.equal(await page.locator('#fleStockFilter').inputValue(),'low');
+  await page.locator('[data-inventory=low]').click();
+  assert.equal(await page.locator('#fleStockFilter').inputValue(),'all');
   await page.locator('#fleStockCategoryFilter').selectOption('Fruit');
   await page.locator('#fleStockStatusFilter').selectOption('paused');
   await page.locator('#fleStockFilter').selectOption('low');
@@ -44,6 +84,10 @@ try{
   assert.match(await rows.innerText(),/Courgette/);
   await check('filtered stock');
   await page.locator(nav+' [data-rayon-open]').click();await page.locator('#rayonIsland').waitFor({state:'visible'});await check('island');
+  await page.locator('#fleRayonSearch').fill('courgette');
+  await page.locator('#rayonOverview').waitFor({state:'hidden'});
+  assert.equal(await page.locator('#rayonBoard .rayon-product').count(),1);
+  await page.locator('#rayonShowAll').click();
   await page.locator('#rayonIsland .island-face-head').first().click();await page.locator('.rayon-elevation').waitFor({state:'visible'});assert.equal(await page.locator('.elevation-shelf').count(),3);
   await page.locator('#rayonAddShelf').click();
   const extra=page.locator('[data-shelf-level="4"]');
@@ -52,11 +96,38 @@ try{
   await page.locator('.slot-pick').filter({hasText:'Courgette'}).click();
   assert.equal(await extra.locator('.rayon-remove-shelf').count(),0);
   assert.match(await extra.innerText(),/Courgette/);
+  // The same reference can be shown twice without cloning its stock.
+  await extra.locator('.slot-empty').first().click();
+  await page.locator('#rayonCopyHere').click();
+  await page.locator('.slot-pick').filter({hasText:'Courgette'}).click();
+  assert.equal(await extra.locator('.rayon-product').count(),2);
+  assert.equal(await extra.locator('.slot-empty').count(),4);
+  assert.match(await page.locator('#rayonFocusInfo').innerText(),/1 réf\./);
+  await check('second position');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.locator(nav+' [data-rayon-open]').click();
   await page.locator('#rayonIsland .island-face-head').first().click();
   assert.equal(await page.locator('.elevation-shelf').count(),4);
   assert.match(await extra.innerText(),/5 Colis en réserve/);
+  const secondary=extra.locator('[data-occurrence="2"]');
+  assert.equal(await secondary.count(),1);
+  assert.match(await secondary.innerText(),/Courgette/);
+  await secondary.click();
+  await page.locator('[data-section=dlc]').click();
+  assert.ok(await page.locator('#rayon-details-dlc').isVisible());
+  await page.locator('[data-section=placement]').click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('.remove-position').click();
+  assert.equal(await extra.locator('.rayon-product').count(),1);
+  await extra.locator('.rayon-product').click();
+  await page.locator('#rayonAddPosition').click();
+  await page.locator('#rayon-details-placement .rayon-primary').click();
+  assert.equal(await secondary.count(),1);
+  await secondary.click();
+  await page.locator('.rayon-detail-actions button').filter({hasText:'Statistiques'}).click();
+  assert.equal(await page.locator('#fleInsightsProduct').innerText(),'Courgette');
+  await page.locator('.fle-insights-header .fle-insights-close').click();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).filter(p=>p.name==='Courgette'&&p.stock===5&&p.secondPlacement).length),1);
   await check('saved shelf');
   await page.locator('[data-rayon-zoom=compact]').click();assert.equal(await page.locator('#fleRayonPanel').getAttribute('data-zoom'),'compact');await check('shelf compact');
   await page.locator('#fleThemeBtn').click();assert.equal(await page.locator('html').getAttribute('data-fle-theme'),'dark');await check('dark shelf');
@@ -68,6 +139,6 @@ try{
   await extra.locator('.rayon-remove-shelf').click();
   assert.equal(await page.locator('.elevation-shelf').count(),3);
   await page.locator(nav+' [data-view=order]').click();await page.locator('#viewTitle').waitFor({state:'visible'});assert.equal(await page.locator('#viewTitle').textContent(),'Ma commande');await check('order');
-  await context.close();console.log('PASS '+viewport.width+'px: catalogue, stock, island, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
+  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, island, two positions, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
  }
 }finally{await browser.close()}

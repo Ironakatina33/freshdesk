@@ -4,7 +4,6 @@
 (()=>{
  'use strict';
  const $=id=>document.getElementById(id);
- const mobile=()=>window.matchMedia('(max-width:700px)').matches;
  const closeMore=()=>$('fleMoreDialog')?.close();
  function init(){
   $('fleMobileMore')?.addEventListener('click',()=>{$('fleMoreDialog')?.showModal()});
@@ -25,17 +24,6 @@
     order?.click();
     requestAnimationFrame(()=>$('topPrint')?.click());
    }else $('topPrint')?.click();
-  });
-
-  // Keep tab content in view when changing between catalogue and order.
-  document.querySelectorAll('.fle-mobile-nav [data-view]').forEach(button=>{
-   button.addEventListener('click',()=>{
-    if(!mobile())return;
-    const workspace=document.querySelector('.workspace');
-    if(workspace){
-     requestAnimationFrame(()=>workspace.scrollIntoView({block:'start',behavior:'auto'}));
-    }
-   });
   });
 
   const promptDialog=$('fleInstallDialog');

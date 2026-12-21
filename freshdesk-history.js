@@ -15,6 +15,7 @@
   shelfFill:[0,25,75,100].includes(p.shelfFill)?p.shelfFill:null,
   shelfUpdatedAt:typeof p.shelfUpdatedAt==='string'?p.shelfUpdatedAt:null,
   ...(Object.prototype.hasOwnProperty.call(p,'shelfPlacement')?{shelfPlacement:window.FreshDeskRayon.normalize(p.shelfPlacement)}:{}),
+  ...(Object.prototype.hasOwnProperty.call(p,'secondPlacement')?{secondPlacement:window.FreshDeskRayon.secondValue(p.secondPlacement,p.shelfPlacement)}:{}),
   ...(Object.prototype.hasOwnProperty.call(p,'rayonLayout')?{rayonLayout:window.FreshDeskRayon.layoutValue(p.rayonLayout)}:{}),
   ...(Object.prototype.hasOwnProperty.call(p,'shelfDlc')?{shelfDlc:window.FreshDeskRayon.dlcValue(p.shelfDlc)}:{}),
   ...(Object.prototype.hasOwnProperty.call(p,'rayonFridgeFace')?{rayonFridgeFace:window.FreshDeskRayon.faceValue(p.rayonFridgeFace)}:{}),
@@ -78,6 +79,11 @@
     parts.push('Remplissage rayon : '+label(before.shelfFill)+' → '+label(after.shelfFill));
    }
    if(JSON.stringify(before.shelfPlacement??null)!==JSON.stringify(after.shelfPlacement??null))parts.push('Emplacement du rayon modifié');
+   if(JSON.stringify(before.secondPlacement??null)!==JSON.stringify(after.secondPlacement??null)){
+    const pos=after.secondPlacement;
+    const label=pos?.zone==='fridge'?'Frigo':window.FreshDeskRayon.zones.find(z=>z.id===pos?.zone)?.short;
+    parts.push(pos?'2ᵉ emplacement · '+label+' · étagère '+pos.level+' · case '+pos.slot:'2ᵉ emplacement retiré');
+   }
    if(JSON.stringify(before.shelfDlc||[])!==JSON.stringify(after.shelfDlc||[]))parts.push('Suivi DLC modifié');
    if((before.rayonFridgeFace||null)!==(after.rayonFridgeFace||null))parts.push('Face du frigo modifiée');
    if(before.name!==after.name)parts.push('Nom : '+before.name+' → '+after.name);
@@ -116,7 +122,7 @@
   toolbar.prepend(button);
   const dialog=document.createElement('dialog');dialog.id='fleHistoryDialog';dialog.className='fle-history-dialog';
   dialog.setAttribute('aria-labelledby','fleHistoryTitle');
-  dialog.innerHTML='<div class="fle-history-head"><div><small>FRESHDESK · SAUVEGARDE</small><h2 id="fleHistoryTitle">Historique des modifications</h2></div><button type="button" class="fle-history-close" aria-label="Fermer">✕</button></div><p class="fle-history-explain">Versions conservées <strong>sur cet appareil uniquement</strong>. Ce n’est pas encore un historique partagé de Supabase. Les versions commencent à être enregistrées à partir de cette mise à jour.</p><p class="fle-history-warning" id="fleHistoryWarning" hidden></p><div id="fleHistoryBody"></div><footer class="fle-history-footer"><button type="button" id="fleHistoryExport">Exporter toutes les versions</button><button type="button" class="fle-history-close">Fermer</button></footer>';
+  dialog.innerHTML='<div class="fle-history-head"><div><small>Sauvegardes</small><h2 id="fleHistoryTitle">Historique</h2></div><button type="button" class="fle-history-close" aria-label="Fermer" data-icon="close"></button></div><p class="fle-history-explain">Versions conservées <strong>sur cet appareil uniquement</strong>.</p><p class="fle-history-warning" id="fleHistoryWarning" hidden></p><div id="fleHistoryBody"></div><footer class="fle-history-footer"><button type="button" id="fleHistoryExport">Exporter les versions</button><button type="button" class="fle-history-close">Fermer</button></footer>';
   document.body.appendChild(dialog);
   dialog.querySelectorAll('.fle-history-close').forEach(b=>b.onclick=()=>dialog.close());
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
@@ -140,8 +146,11 @@
   body.innerHTML='<div class="fle-history-grid"><div class="fle-history-list" role="list" aria-label="Versions conservées">'+entries.map((e,i)=>{
    const change=i+1<entries.length?diff(entries[i+1].products,e.products):[];
    return '<button type="button" class="fle-history-entry '+(e.id===selected?'selected':'')+'" data-history-id="'+escape(e.id)+'" aria-pressed="'+(e.id===selected)+'"><strong>'+escape(dateLabel(e.at))+'</strong><small>'+escape(e.source==='local'?'Modification locale':e.source==='before-restore'?'Avant restauration':'Version enregistrée')+' · '+e.products.length+' produits'+(i+1<entries.length?' · '+change.length+' modification'+(change.length>1?'s':''):'')+'</small></button>';
-  }).join('')+'</div><section class="fle-history-detail"><h3>Version du '+escape(dateLabel(entry.at))+'</h3><p>'+entry.products.length+' références conservées'+(entry.version!==null?' · Version serveur '+entry.version:'')+'</p><h4>Changements par rapport à la version précédente</h4><div class="fle-history-diff">'+(prior?(changes.length?changes.map(c=>'<div><strong>'+escape(c.label)+'</strong><small>'+escape(c.description)+'</small></div>').join(''):'<p>Pas de différence de contenu.</p>'):'<p>Première version conservée sur cet appareil.</p>')+'</div><h4>Différences avec les données affichées actuellement</h4><p>'+currentDiff.length+' différence(s).</p><button type="button" id="fleHistoryRestore" class="fle-history-restore" '+(!currentDiff.length||!state?.admin&&state?.server||state?.dirty||state?.saving||state?.conflict?'disabled':'')+'>Restaurer cette version</button><small class="fle-history-permission">'+(state?.server&&!state?.admin?'Connecte-toi en gestion pour restaurer.':state?.dirty||state?.saving||state?.conflict?'Attends la synchronisation avant de restaurer.':'La restauration remplacera le catalogue actuel après confirmation.')+'</small></section></div>';
-  body.querySelectorAll('[data-history-id]').forEach(b=>b.onclick=()=>{selected=b.dataset.historyId;renderHistory()});
+  }).join('')+'</div><section class="fle-history-detail"><h3>Version du '+escape(dateLabel(entry.at))+'</h3><p>'+entry.products.length+' références conservées'+(entry.version!==null?' · Version serveur '+entry.version:'')+'</p><h4>Depuis la version précédente</h4><div class="fle-history-diff">'+(prior?(changes.length?changes.map(c=>'<div><strong>'+escape(c.label)+'</strong><small>'+escape(c.description)+'</small></div>').join(''):'<p>Pas de différence de contenu.</p>'):'<p>Première version conservée sur cet appareil.</p>')+'</div><h4>Par rapport au catalogue actuel</h4><p>'+currentDiff.length+' différence(s).</p><button type="button" id="fleHistoryRestore" class="fle-history-restore" '+(!currentDiff.length||!state?.admin&&state?.server||state?.dirty||state?.saving||state?.conflict?'disabled':'')+'>Restaurer cette version</button><small class="fle-history-permission">'+(state?.server&&!state?.admin?'Connecte-toi en gestion pour restaurer.':state?.dirty||state?.saving||state?.conflict?'Attends la synchronisation avant de restaurer.':'La restauration remplacera le catalogue actuel après confirmation.')+'</small></section></div>';
+  body.querySelectorAll('[data-history-id]').forEach(b=>b.onclick=()=>{selected=b.dataset.historyId;renderHistory();
+   const target=body.querySelector('.fle-history-entry.selected');
+   target?.focus({preventScroll:true});
+   target?.scrollIntoView({block:'nearest',inline:'nearest'})});
   $('fleHistoryRestore')?.addEventListener('click',()=>{
    if(!state||!currentDiff.length||state.server&&!state.admin||state.dirty||state.saving||state.conflict)return;
    if(!confirm('Restaurer le catalogue du '+dateLabel(entry.at)+' ?\n'+currentDiff.length+' modification(s) seront appliquées.\nUne copie de l’état actuel sera conservée avant restauration.'))return;

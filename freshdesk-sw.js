@@ -1,12 +1,35 @@
 /* FreshDesk PWA V6 — cache only the static shell, never Supabase data. */
-const VERSION='freshdesk-portal-v2.1.0';
+const VERSION='freshdesk-portal-v3.0.0';
 const SHELL=[
- './','./index.html','./brand-fresh.svg','./manifest.webmanifest',
- './freshdesk-v5.css?v=5.4.0','./freshdesk-mobile.css?v=6.0.0','./freshdesk-mobile-v7.css?v=7.0.0','./freshdesk-mobile-v8.css?v=8.0.0','./freshdesk-mobile-v9.css?v=9.0.0','./freshdesk-stock.css?v=1.3.0','./freshdesk-insights.css?v=1.0.3','./freshdesk-history.js?v=1.6.0','./freshdesk-analytics-core.js?v=1.0.1','./freshdesk-stock.js?v=1.3.0','./freshdesk-insights.js?v=1.0.3',
- './freshdesk-v5.js?v=5.0.0','./freshdesk-mobile.js?v=6.3.0',
- './freshdesk-rayon-core.js?v=1.8.0','./freshdesk-rayon.js?v=1.8.0','./freshdesk-rayon.css?v=1.8.0',
- './freshdesk-polish.css?v=2.0.0','./config.js',
- './hub/index.html','./hub/preparation.html','./hub/logo-city.svg'
+ './',
+ './index.html',
+ './brand-fresh.svg',
+ './manifest.webmanifest',
+ './config.js',
+ './hub/index.html',
+ './hub/preparation.html',
+ './hub/logo-city.svg',
+ './freshdesk-v5.css?v=6.0.0',
+ './freshdesk-mobile.css?v=6.0.0',
+ './freshdesk-stock.css?v=3.0.0',
+ './freshdesk-insights.css?v=3.0.0',
+ './freshdesk-rayon.css?v=3.0.0',
+ './freshdesk-polish.css?v=3.0.0',
+ './freshdesk-ui.js?v=3.0.0',
+ './freshdesk-analytics-core.js?v=1.0.1',
+ './freshdesk-rayon-core.js?v=3.0.0',
+ './freshdesk-v5.js?v=5.0.0',
+ './freshdesk-mobile.js?v=3.0.0',
+ './freshdesk-history.js?v=3.0.0',
+ './freshdesk-stock.js?v=3.0.0',
+ './freshdesk-insights.js?v=3.0.0',
+ './freshdesk-rayon.js?v=3.0.0',
+ './assets/catalogue.webp',
+ './assets/commande.webp',
+ './assets/manrope.woff2',
+ './assets/produits.webp',
+ './assets/rayon.webp',
+ './assets/stock.webp'
 ];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(VERSION).then(async cache=>{
