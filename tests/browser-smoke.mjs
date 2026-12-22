@@ -39,9 +39,18 @@ try{
   await page.locator('#search').fill('courgette');
   assert.equal(await page.locator('.list-line').count(),1);
   await page.locator('.product-name').click();
+  await page.locator('#insight-overview').press('ArrowRight');
+  await page.locator('#fleInsightsBody[aria-labelledby=insight-trends]').waitFor({state:'visible'});
+  assert.equal(await page.locator('#insight-trends').getAttribute('aria-selected'),'true');
   await page.locator('#fleInsightsEdit').click();
   assert.equal(await page.locator('#productForm [name=name]').inputValue(),'Courgette');
   await page.locator('#closeEdit').click();
+  await page.locator('#add').click();
+  await page.locator('#productForm [name=name]').waitFor({state:'visible'});
+  assert.ok(await page.locator('#productForm [name=name]').evaluate(el=>el===document.activeElement));
+  await page.keyboard.press('Escape');
+  await page.locator('#editOverlay').waitFor({state:'hidden'});
+  assert.ok(await page.locator('#add').evaluate(el=>!el.closest('[inert]')));
   await page.locator('[data-qty=plus]').click();
   await page.locator(mobile?'#cartShortcut':nav+' [data-view=order]').click();
   assert.equal(await page.locator('#search').inputValue(),'');
@@ -350,6 +359,9 @@ try{
   assert.match(await card(firstDay).innerText(),/Envoyée/);
   assert.doesNotMatch(await card(secondDay).innerText(),/Envoyée/);
   await page.reload({waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('body').getAttribute('data-page'),'order');
+  assert.equal(await card(firstDay).getAttribute('aria-pressed'),'true');
+  await page.locator(nav+' [data-view=catalog]').click();
   assert.equal(await page.locator('#catalogDay').inputValue(),firstDay);
   await page.locator('#catalogDay').selectOption(secondDay);
   assert.equal(await page.locator('[data-qty-input="sample-3"]').inputValue(),'5');
@@ -364,6 +376,78 @@ try{
   assert.equal(after.deliveryOrders[secondDay].qty,5);
   assert.equal(await page.locator('#fleStockTracked').innerText(),'2 / 2');
   await check('receive only the selected day');
-  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, daily inventory, bulk validation, dated orders, all shelves, live shelf map, shortcuts, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
+  // A long list makes the change of context and scroll restoration observable.
+  await page.evaluate(()=>{
+   const product=JSON.parse(localStorage.getItem('freshdesk-products')).find(p=>p.id==='sample-3');
+   const catalogue=Array.from({length:42},(_,i)=>({...product,id:'ref'+i,name:'Pomme '+(i+1),
+     qty:0,deliveryOrders:{},shelfPlacement:null,secondPlacement:null}));
+   localStorage.setItem('freshdesk-products',JSON.stringify(catalogue));
+  });
+  await page.goto(base+'/?long=1#catalogue',{waitUntil:'domcontentloaded'});
+  const selectedTab=page.locator(nav+' [aria-current=page]');
+  const checkLocation=async (hash,title,selector)=>{
+   await page.waitForFunction(value=>document.getElementById('currentPage').textContent===value,title);
+   assert.equal(new URL(page.url()).hash,'#'+hash);
+   assert.ok((await page.title()).startsWith(title+' · '));
+   assert.equal(await selectedTab.count(),1);
+   assert.ok(await selectedTab.evaluate((el,sel)=>el.matches(sel)&&el.classList.contains('active'),selector));
+   assert.equal(await page.locator('.side [aria-current=page]').count(),1);
+   assert.equal(await page.locator('.fle-mobile-nav [aria-current=page]').count(),1);
+   await check('location '+title);
+  };
+  const navTo=selector=>page.locator(nav+' '+selector).click();
+  const storage=()=>page.evaluate(()=>localStorage.getItem('freshdesk-products'));
+  const original=await storage();
+  await checkLocation('catalogue','Catalogue','[data-view=catalog]');
+  await page.locator('#filtersBtn').click();
+  await page.locator('#status').selectOption('active');
+  await page.locator('[data-product-sheet=ref25]').evaluate(b=>b.scrollIntoView({block:'center',behavior:'instant'}));
+  await page.locator('#currentLocation.is-pinned').waitFor();
+  const y=await page.evaluate(()=>scrollY);
+  assert.ok(y>600);
+  await navTo('[data-stock-open]');
+  await checkLocation('stock','Stock','[data-stock-open]');
+  assert.equal(await page.evaluate(()=>scrollY),0);
+  assert.equal(await selectedTab.evaluate(b=>getComputedStyle(b,'::after').animationName),
+   mobile?'moveAlongBar':'moveAlongSide');
+  if(mobile){
+   await page.locator('#fleMobileMore').click();
+   await page.locator('#fleMobileMore[aria-expanded=true]').waitFor();
+   assert.equal(await page.locator('#fleMoreContext').textContent(),'Stock');
+   assert.match(await page.locator('#fleMobileSearch').innerText(),/dans le stock/);
+   await page.locator('#fleMobileSearch').click();
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'fleStockSearch');
+   assert.equal(await page.locator('#fleMobileMore').getAttribute('aria-expanded'),'false');
+  }
+  await page.goBack();
+  await checkLocation('catalogue','Catalogue','[data-view=catalog]');
+  assert.equal(await page.locator('#status').inputValue(),'active');
+  assert.equal(await page.locator('#filtersBtn').getAttribute('aria-expanded'),'true');
+  assert.ok(Math.abs(await page.evaluate(()=>scrollY)-y)<3,'Restore the previous product');
+  await page.goForward();
+  await checkLocation('stock','Stock','[data-stock-open]');
+  await navTo('[data-rayon-open]');
+  await page.locator('#rayonShowPlan').click();
+  assert.equal(await page.locator('#currentDetail').textContent(),'Plan');
+  await navTo('[data-view=order]');
+  await navTo('[data-rayon-open]');
+  assert.ok(await page.locator('#rayonIsland').isVisible());
+  await navTo('[data-rayon-open]');
+  assert.ok(await page.locator('.whole-rayon').isVisible());
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.evaluate(selector=>{
+   const bar=document.querySelector(selector);
+   for(const dest of ['[data-stock-open]','[data-view=order]','[data-rayon-open]','[data-view=catalog]']){
+    bar.querySelector(dest).click();
+   }
+  },nav);
+  await checkLocation('catalogue','Catalogue','[data-view=catalog]');
+  assert.equal(await selectedTab.evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
+  assert.equal(await page.evaluate(()=>document.getAnimations().filter(a=>a.playState==='running').length),0);
+  assert.equal(await storage(),original,'Navigation must not change any product');
+  await navTo('[data-view=catalog]');
+  assert.equal(await page.evaluate(()=>scrollY),0);
+  await check('reduced motion and rapid navigation');
+  await context.close();console.log('PASS '+viewport.width+'px: navigation, back/forward, position, reduced motion, catalogue layouts, sheet, order filters, stock, daily inventory, bulk validation, dated orders, all shelves, live shelf map, shortcuts, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
  }
 }finally{await browser.close()}

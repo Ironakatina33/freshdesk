@@ -79,13 +79,25 @@ function init(){
   }
  },true);
  for(const id of ['editOverlay','codeOverlay']){
-  const overlay=$(id);let previous;
+  const overlay=$(id);let previous,watcher;
+  const shell=document.querySelector('.shell'),nav=document.querySelector('.fle-mobile-nav');
+  const close=id==='editOverlay'?'closeEdit':'closeCode';
   new MutationObserver(()=>{
-   if(!overlay.classList.contains('hidden')){
+   watcher?.destroy();
+   overlay.inert=overlay.classList.contains('hidden');
+   if(!overlay.inert){
     previous=document.activeElement;
+    shell.inert=nav.inert=true;
+    if(window.CloseWatcher){
+     watcher=new CloseWatcher();
+     watcher.onclose=()=>$(close).click();
+    }
     overlay.querySelector('.modal').scrollTop=0;
     (id==='codeOverlay'?$('codeInput'):$('productForm').elements.name).focus({preventScroll:true});
-   }else if(previous?.isConnected)previous.focus({preventScroll:true});
+   }else{
+    shell.inert=nav.inert=!!document.querySelector('.overlay:not(.hidden)');
+    if(previous?.isConnected)previous.focus({preventScroll:true});
+   }
   }).observe(overlay,{attributes:true,attributeFilter:['class']});
   overlay.addEventListener('keydown',e=>{
    if(e.key!=='Tab')return;
@@ -107,10 +119,6 @@ function init(){
  const updateTop=()=>{top.hidden=window.scrollY<650};
  window.addEventListener('scroll',updateTop,{passive:true});updateTop();
  top.onclick=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
- document.addEventListener('click',e=>{
-  const nav=e.target.closest('.side [data-view],.fle-mobile-nav [data-view],.side [data-stock-open],.fle-mobile-nav [data-stock-open],.side [data-rayon-open],.fle-mobile-nav [data-rayon-open]');
-  if(nav)requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}));
- });
  document.querySelectorAll('dialog').forEach(d=>{
   if(!d.hasAttribute('aria-label')&&!d.hasAttribute('aria-labelledby')&&d.querySelector('h2')?.id)d.setAttribute('aria-labelledby',d.querySelector('h2').id);
   new MutationObserver(()=>{if(d.open)d.scrollTop=0}).observe(d,{attributes:true,attributeFilter:['open']});

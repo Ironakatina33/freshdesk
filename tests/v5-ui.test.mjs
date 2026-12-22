@@ -29,7 +29,7 @@ test('V5 scripts parse correctly, including the preserved inline application',()
 test('V5 design and night theme are versioned and accessible',()=>{
  const html=read('index.html'),css=read('freshdesk-v5.css'),js=read('freshdesk-v5.js');
  assert.match(html,/freshdesk-v5\.css\?v=\d+\.\d+\.\d+/);
- assert.match(html,/freshdesk-v5\.js\?v=5\.0\.0/);
+ assert.match(html,/freshdesk-v5\.js\?v=5\.0\.1/);
  assert.match(css,/html\[data-fle-theme="dark"\]/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
  assert.match(css,/@media screen/);

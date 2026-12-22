@@ -41,15 +41,6 @@ function changeShelf(zone,action,last){
 const fridgeZone={id:"fridge",label:"Frigo intégré · Produits frais",icon:"❄"};
 function productArt(p){let node=E("span","crate-icon");node.innerHTML=window.FreshUI.art(p);return node}
 function fillClass(v){return v===0?"rf-empty":v===25?"rf-low":v===75?"rf-mid":v===100?"rf-full":"rf-unknown"}
-function changeView(next){
- open=next;
- document.body.classList.toggle("fle-rayon-mode",open);
- document.querySelectorAll("[data-rayon-open]").forEach(b=>b.classList.toggle("active",open));
- if(open){
-  document.querySelectorAll("[data-view],[data-stock-open]").forEach(b=>b.classList.remove("active"));
-  resetFilters();
- }
-}
 let plan,placing=null,highlight=null,returnTo=null,queryHits=[],hitIndex=-1;
 const zones=()=>[...R().zones,fridgeZone];
 const zoneName=id=>id==="fridge"?"Frigo":R().zones.find(z=>z.id===id)?.short||"Non placé";
@@ -640,6 +631,7 @@ function render(){
  $("rayonEmpty").textContent=active.filter(p=>p.shelfFill===0&&known(p)&&p.stock===0).length;
  const q=query(),home=!focusFace&&zoneFilter==="all"&&mode==="all"&&!q;
  const isPlan=home&&mapMode,isWhole=home&&!mapMode;
+ window.FreshDeskNavigation.detail("rayon",placing?"Placement":focusFace?zoneName(zoneFilter):isPlan?"Plan":isWhole?"":q?"Résultats":modeNames[mode]);
  $("rayonShowAll").setAttribute("aria-pressed",String(isWhole));
  $("rayonShowPlan").setAttribute("aria-pressed",String(isPlan));
  $("rayonShowLow").setAttribute("aria-pressed",String(mode==="low"));
@@ -1195,10 +1187,11 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  document.body.append(dialog);
  $("rayonClose").onclick=()=>dialog.close();
  dialog.addEventListener("click",e=>{if(e.target===dialog)dialog.close()});
- document.querySelectorAll("[data-rayon-open]").forEach(b=>b.onclick=()=>changeView(true));
- document.addEventListener("click",e=>{if(e.target.closest("[data-view],[data-stock-open]")){
-  if(placing)cancelPlacement();changeView(false);
- }},true);
+ window.FreshDeskNavigation.register("rayon",{
+  show(){open=true;render()},
+  hide(){if(placing)cancelPlacement();open=false},
+  home:resetFilters
+ });
  document.addEventListener("keydown",e=>{if(open&&placing&&e.key==="Escape")cancelPlacement()});
  const toggle=$("rayonFilterToggle"),filters=$("rayonFilters");
  toggle.onclick=()=>{
@@ -1238,10 +1231,7 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  $("rayonActive").onchange=e=>{onlyActive=e.target.checked;highlight=null;render()};
  window.addEventListener("fle:state",e=>{
   state=e.detail||state;
-  if(open){
-   document.querySelectorAll("[data-view],[data-stock-open]").forEach(b=>b.classList.remove("active"));
-   document.querySelectorAll("[data-rayon-open]").forEach(b=>b.classList.add("active"));render();
-  }
+  if(open)render();
  });
  window.dispatchEvent(new Event("fle:request-state"));
 }

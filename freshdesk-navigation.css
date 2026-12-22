@@ -1,0 +1,123 @@
+/* Repères de navigation · la sélection reste lisible même sans animation. */
+@media screen{
+:root{--ease-page:cubic-bezier(.2,.82,.22,1)}
+#mainContent:focus{outline:none}
+.top-location,.top-location>div,.store-name,#currentLocation{min-width:0}
+.store-name,.store-identity,#currentLocation{display:flex;align-items:center}
+.store-name{gap:14px}
+.store-identity{gap:8px;white-space:nowrap;flex:none}
+#currentLocation{color:var(--accent);gap:10px;font-weight:800}
+#currentLocation::before,#currentDetail::before,.fle-more-actions :is(a,button)::after{
+ content:"";width:6px;height:6px;flex-shrink:0;
+ border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg);
+}
+#currentLocation::before{margin-right:4px;color:var(--muted);opacity:.7}
+#currentPage{display:block;flex:none}
+#currentDetail{color:var(--muted);font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#currentDetail::before{display:inline-block;margin:0 12px 2px 0;width:5px;height:5px;opacity:.65}
+.date{white-space:nowrap;flex:none}
+.side button[aria-current=page]{position:relative}
+.side button[aria-current=page]::after,.fle-mobile-nav button[aria-current=page]::after{
+ content:"";position:absolute;pointer-events:none;border-radius:20px;
+}
+.side button[aria-current=page]::after{width:3px;left:-8px;top:11px;bottom:11px;background:#a5ecc5}
+.fle-mobile-nav button[aria-current=page]::after{
+ top:-4px;height:3px;width:29px;left:calc(50% - 14.5px);background:var(--accent)
+}
+.fle-mobile-nav button[aria-current=page] svg{stroke-width:2.15}
+.top:has(.is-pinned){box-shadow:0 2px 12px #112c2110}
+#fleMobileMore[aria-expanded=true]{background:var(--tint);color:var(--accent)}
+#fleMoreContext{margin-bottom:5px;letter-spacing:.065em;overflow-wrap:anywhere}
+.fle-more-actions :is(a,button)::after{margin:0 5px 0 auto;color:var(--muted);opacity:.74}
+.fle-more-actions button{line-height:1.35}
+.fle-more-actions button span{min-width:0}
+#fleMoreDialog header{margin-bottom:15px}
+#fleMobileSearch{background:var(--tint);color:var(--accent)}
+#fleMobileSearch:hover{border-color:var(--accent)}
+#fleMoreDialog .fle-more-actions :is([data-mobile-proxy=refresh],[data-mobile-proxy=exportBtn],#fleMobilePrint)::after{display:none}
+#fleMobileSearch:disabled{opacity:.6}
+#fleMoreDialog,#fleInstallDialog{overscroll-behavior:contain}
+dialog:not([open]),dialog:not([open])::backdrop,.overlay.hidden{pointer-events:none}
+#fleInsightsBody{outline:none}
+@media(min-width:901px) and (max-width:1180px){
+ .top-location .date{display:none}
+}
+@media(max-width:900px){
+ .store-name{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:center}
+ .store-identity,#currentLocation{grid-area:1/1}
+ .store-identity{display:block;text-overflow:ellipsis;overflow:hidden}
+ #currentLocation{gap:7px;visibility:hidden}
+ #currentLocation::before{display:none}
+ #currentLocation.is-pinned{visibility:visible}
+ .store-name:has(.is-pinned) .store-identity{visibility:hidden}
+ #currentDetail::before{height:4px;width:4px;margin-right:8px}
+ #currentDetail{font-size:.88em}
+ .fle-mobile-nav button[aria-current=page]{background:var(--tint);color:var(--accent)}
+ .fle-mobile-nav button:focus-visible{outline-offset:-2px}
+}
+@media(max-width:430px){
+ body[data-page=order] #currentLocation:has(#currentDetail:not([hidden])) #currentPage{display:none}
+ body[data-page=order] #currentDetail{color:var(--accent);font-size:1em}
+ body[data-page=order] #currentDetail::before{display:none}
+}
+@media(max-width:374px){
+ body[data-page=rayon] #currentLocation:has(#currentDetail:not([hidden])) #currentPage{display:none}
+ body[data-page=rayon] #currentDetail{color:var(--accent);font-size:1em}
+ body[data-page=rayon] #currentDetail::before{display:none}
+ .fle-more-actions button,.fle-more-actions a{font-size:.87rem;gap:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .side button[aria-current=page]::after{animation:moveAlongSide .28s var(--ease-page)}
+ .fle-mobile-nav button[aria-current=page]::after{animation:moveAlongBar .31s var(--ease-page)}
+ :is(.side,.fle-mobile-nav) button[aria-current=page] svg{animation:selectIcon .32s var(--ease-page)}
+ #currentLocation.is-pinned{animation:readLabel .19s var(--ease-page)}
+ .top{transition:box-shadow .19s ease-out}
+ .filters:not([hidden]),#rayonFilters:not([hidden]),#batchReview[open] ul,#rayonPlacementGuide:not([hidden]){
+  animation:revealTools .19s var(--ease-page);transform-origin:center top
+ }
+ .fle-insights-tabs .active,.rayon-detail-nav button[aria-pressed=true],
+ .rayon-views button[aria-pressed=true],#deliveryCards button[aria-pressed=true],.switch button.active{
+  animation:settleChoice .22s var(--ease-page)
+ }
+ .toast{animation:toastIn .21s var(--ease-page)}
+ #backTop:not([hidden]),#cartShortcut:not([hidden]){animation:liftShortcut .23s var(--ease-page)}
+ #rayonBoard .targeted{animation:locateTile .48s ease-out}
+ @keyframes moveAlongBar{from{translate:var(--from-x,0) 0;scale:.76 1}65%{scale:1.15 1}to{translate:0 0}}
+ @keyframes moveAlongSide{from{translate:0 var(--from-y,0);scale:1 .8}to{translate:0 0}}
+ @keyframes selectIcon{0%{scale:.89}55%{scale:1.08;translate:0 -1px}100%{scale:1;translate:0 0}}
+ @keyframes readLabel{from{opacity:.4;translate:0 4px}}
+ @keyframes revealTools{from{opacity:.38;translate:0 -6px}}
+ @keyframes settleChoice{from{scale:.96}}
+ @keyframes toastIn{from{translate:0 9px;opacity:.1}}
+ @keyframes liftShortcut{from{translate:0 10px;opacity:.35}}
+ @keyframes locateTile{from{outline:4px solid var(--focus);outline-offset:3px}to{outline-offset:0}}
+ /* Les navigateurs récents terminent la sortie après la fermeture native.
+    Aucun délai JavaScript avant le retour, le focus ou l'action suivante. */
+ @supports (transition-behavior:allow-discrete){
+  dialog,.modal,dialog[open],dialog::backdrop{animation:none}
+  dialog,.overlay>.modal{--sheet-offset:15px;--sheet-scale:.985}
+  dialog,.overlay>.modal,.overlay,dialog::backdrop{
+   transition:opacity .13s ease-in,translate .15s ease-in,scale .15s ease-in,
+    display .15s allow-discrete,overlay .15s allow-discrete
+  }
+  dialog:not([open]),.overlay.hidden>.modal{translate:0 var(--sheet-offset);scale:var(--sheet-scale)}
+  .overlay.hidden,dialog:not([open]),dialog:not([open])::backdrop{opacity:0}
+  dialog[open],dialog[open]::backdrop,.overlay:not(.hidden),.overlay:not(.hidden)>.modal{
+   opacity:1;translate:0 0;scale:1;
+   transition:opacity .17s ease-out,translate .25s var(--ease-page),scale .23s var(--ease-page),
+    display .25s allow-discrete,overlay .25s allow-discrete
+  }
+  @starting-style{
+   dialog[open],.overlay:not(.hidden)>.modal{translate:0 var(--sheet-offset);scale:var(--sheet-scale)}
+   dialog[open],dialog[open]::backdrop,.overlay:not(.hidden){opacity:0}
+  }
+  @media(max-width:600px){
+   dialog,.overlay>.modal{--sheet-offset:min(19dvh,135px);--sheet-scale:1}
+  }
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ button:not(:disabled):active{transform:none}
+ dialog::backdrop{animation:none!important;transition:none!important}
+}
+}

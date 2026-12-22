@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="freshdesk-rayon.css?v=3.3.0">
 <link rel="stylesheet" href="freshdesk-polish.css?v=3.0.1">
 <link rel="stylesheet" href="freshdesk-deliveries.css?v=3.4.0">
+<link rel="stylesheet" href="freshdesk-navigation.css?v=3.5.0">
 <script>try{document.documentElement.dataset.fleTheme=localStorage.getItem('freshdesk.theme.v5')||'light'}catch{}</script>
 </head><body>
 <div class="shell">
@@ -34,7 +35,8 @@
  <div class="main">
   <header class="top">
    <div class="top-location"><img class="mini-logo" src="brand-fresh.svg" alt=""><div>
-    <div class="store-name" data-icon="pin">City Ornano</div>
+    <div class="store-name"><span class="store-identity" data-icon="pin">City Ornano</span>
+     <span id="currentLocation"><span id="currentPage">Catalogue</span><span id="currentDetail" hidden></span></span></div>
     <div class="fle-mobile-status" role="status"><span id="mobileSyncDot" class="dot"></span><span id="mobileSyncText">Connexion…</span></div>
    </div><span class="date" id="today"></span></div>
    <div class="top-right">
@@ -44,7 +46,8 @@
     <button type="button" id="fleThemeBtn" class="icon-btn" aria-label="Activer le mode nuit" aria-pressed="false" title="Mode nuit"></button>
    </div>
   </header>
-  <main class="content">
+  <main class="content" id="mainContent" tabindex="-1">
+   <div id="navigationStatus" class="sr-only" role="status" aria-atomic="true"></div>
    <div class="tabs" hidden><button data-view="catalog" class="active">Catalogue <span id="catalogCount"></span></button><button data-view="order">Ma commande</button><button id="topPrint">Imprimer</button></div>
    <section class="workspace" id="fle-catalogue">
     <div class="workspace-head">
@@ -136,9 +139,9 @@
 <nav class="fle-mobile-nav" aria-label="Navigation mobile FreshDesk">
  <button type="button" data-view="catalog" class="active" aria-label="Voir le catalogue"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Catalogue</span></button>
  <button type="button" data-view="order" aria-label="Voir ma commande"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2 12h12l2-9H6"/><circle cx="9" cy="20" r="1"/><circle cx="18" cy="20" r="1"/></svg><span>Commande</span><small id="fleMobileOrderCount" class="fle-mobile-order-badge" data-count="0" aria-label="0 produits à commander">0</small></button>
- <button type="button" id="fleMobileMore" aria-label="Plus d’outils"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Plus</span></button>
+ <button type="button" id="fleMobileMore" aria-label="Plus d’outils" aria-haspopup="dialog" aria-controls="fleMoreDialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Plus</span></button>
 </nav>
-<dialog id="fleMoreDialog" aria-labelledby="fleMoreTitle"><header><h2 id="fleMoreTitle">Outils du magasin</h2><button type="button" id="fleMoreClose" data-icon="close" aria-label="Fermer"></button></header><div class="fle-more-actions"> <button type="button" id="fleMobileSearch" aria-label="Rechercher un produit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.6"/><path d="m16 16 5 5"/></svg><span>Recherche</span></button>
+<dialog id="fleMoreDialog" aria-labelledby="fleMoreTitle"><header><div><small id="fleMoreContext" class="kicker"></small><h2 id="fleMoreTitle">Outils du magasin</h2></div><button type="button" id="fleMoreClose" data-icon="close" aria-label="Fermer"></button></header><div class="fle-more-actions"> <button type="button" id="fleMobileSearch" aria-label="Rechercher un produit"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.7" cy="10.7" r="6.6"/><path d="m16 16 5 5"/></svg><span>Recherche</span></button>
  <button type="button" id="fleMobilePrint" aria-label="Imprimer le bon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg><span>Imprimer</span></button>
 <button type="button" data-mobile-proxy="refresh" data-icon="refresh">Actualiser les données</button>
  <button type="button" data-mobile-proxy="fleHistorySide" data-icon="history">Historique des modifications</button>
@@ -148,7 +151,7 @@
  <a href="/hub/" data-icon="home">Retour au portail du magasin</a></div></dialog>
 <dialog id="fleInstallDialog" aria-labelledby="fleInstallTitle"><h2 id="fleInstallTitle">Installer FreshDesk sur ton téléphone</h2><p id="fleInstallInstructions">Sur iPhone : ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ». Sur Android : ouvre le menu du navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p><button type="button" id="fleInstallClose">Compris</button></dialog>
 <input type="file" accept=".json,application/json" id="importFile" hidden><div id="toast" class="toast hidden" role="status"></div><section id="printSheet" class="print-sheet" aria-label="Bon de commande"></section>
-<script src="config.js"></script><script src="freshdesk-ui.js?v=3.0.0" defer></script><script src="freshdesk-orders.js?v=3.4.1" defer></script><script src="freshdesk-deliveries.js?v=3.4.1" defer></script><script src="freshdesk-inventory.js?v=3.4.0" defer></script><script src="freshdesk-analytics-core.js?v=1.0.1" defer></script><script src="freshdesk-rayon-core.js?v=3.1.0" defer></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" defer></script>
+<script src="config.js"></script><script src="freshdesk-navigation.js?v=3.5.0" defer></script><script src="freshdesk-ui.js?v=3.5.0" defer></script><script src="freshdesk-orders.js?v=3.4.1" defer></script><script src="freshdesk-deliveries.js?v=3.4.1" defer></script><script src="freshdesk-inventory.js?v=3.4.0" defer></script><script src="freshdesk-analytics-core.js?v=1.0.1" defer></script><script src="freshdesk-rayon-core.js?v=3.1.0" defer></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" defer></script>
 <script defer>
 document.addEventListener('DOMContentLoaded',()=>{'use strict';
 const $=id=>document.getElementById(id),SEASONS=['Printemps','Été','Automne','Hiver'];
@@ -193,6 +196,7 @@ const sortOrder=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
 const filterNames=['search','category','season','status','shelfFilter','sortProducts'];
 const blankFilters=()=>['','all','all','all','all','az'];
 const savedFilters={catalog:blankFilters(),order:blankFilters()};
+const filtersOpen={catalog:false,order:false};
 // Le choix d'une livraison ne change ni les quantités ni le choix des collègues.
 let orderDay='',editingOrder=null,toolsSignature=null;
 const rememberOrder=day=>{
@@ -235,7 +239,7 @@ function applyDelivery(mode,day){
 }
 const deliveryUI=window.FreshDeskDeliveries.mount({
  context:()=>({day:orderDay,products}),pick:chooseDelivery,manage:canEdit,apply:applyDelivery,
- showCatalog:()=>switchView('catalog')
+ showCatalog:()=>window.FreshDeskNavigation.go('catalog')
 });
 function filtered(rows=orderItems()){
  const [raw,cat,season,status,shelf,sort]=filterNames.map(id=>$(id).value);
@@ -301,7 +305,6 @@ function render(){
  manage.innerHTML=icon(admin?'unlock':'lock')+(admin?'Quitter':'Gestion');
  manage.setAttribute('aria-label',admin?'Quitter la gestion':'Accès gestion');
  manage.setAttribute('aria-pressed',String(admin));
- document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  document.querySelectorAll('[data-layout]').forEach(b=>{b.classList.toggle('active',b.dataset.layout===layout);b.setAttribute('aria-pressed',String(b.dataset.layout===layout))});
  document.querySelectorAll('[data-category]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.category===$('category').value)));
  const filters=['season','status','shelfFilter'].filter(id=>$(id).value!=='all');
@@ -350,14 +353,14 @@ $('today').textContent=new Date().toLocaleDateString('fr-FR',{day:'numeric',mont
 function switchView(target){
  if(view!==target){
   savedFilters[view]=filterNames.map(id=>$(id).value);
+  filtersOpen[view]=!$('catalogFilters').hidden;
   view=target;
   filterNames.forEach((id,i)=>{$(id).value=savedFilters[view][i]});
-  $('catalogFilters').hidden=true;$('filtersBtn').setAttribute('aria-expanded','false');
+  $('catalogFilters').hidden=!filtersOpen[view];$('filtersBtn').setAttribute('aria-expanded',String(filtersOpen[view]));
  }
  render();
- window.scrollTo({top:0,behavior:'instant'});
 }
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>switchView(b.dataset.view));
+for(const name of ['catalog','order'])window.FreshDeskNavigation.register(name,{show:()=>switchView(name)});
 document.querySelectorAll('[data-layout]').forEach(b=>b.onclick=()=>{layout=b.dataset.layout;try{localStorage.setItem('freshdesk-layout',layout)}catch{}render()});
 document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{$('category').value=b.dataset.category;render()});
 for(const id of filterNames)$(id).addEventListener(id==='search'?'input':'change',render);
@@ -367,7 +370,7 @@ $('filtersBtn').onclick=()=>{
  if(!panel.hidden)$('search').closest('.search-strip').scrollIntoView({block:'nearest'});
  if(!panel.hidden&&panel.getBoundingClientRect().top<document.querySelector('.top').offsetHeight+55)window.scrollTo({top:0,behavior:'instant'});
 };
-$('cartShortcut').onclick=()=>switchView('order');
+$('cartShortcut').onclick=()=>window.FreshDeskNavigation.go('order',{top:true});
 $('resetResults').onclick=()=>$('clearFilters').click();
 $('orderActions').onclick=()=>{if(canEdit()){toolsSignature=orders.signature(products,orderDay);$('orderTools').showModal()}};
 $('closeOrder').onclick=()=>$('orderTools').close();
@@ -679,4 +682,4 @@ window.addEventListener('fle:restore-request',event=>{const snapshot=event.detai
  }});
 start();
 });
-</script><script src="freshdesk-v5.js?v=5.0.0" defer></script><script src="freshdesk-mobile.js?v=3.0.0" defer></script><script src="freshdesk-history.js?v=3.4.0" defer></script><script src="freshdesk-stock.js?v=3.4.1" defer></script><script src="freshdesk-insights.js?v=3.4.0" defer></script><script src="freshdesk-rayon.js?v=3.4.0" defer></script></body></html>
+</script><script src="freshdesk-v5.js?v=5.0.1" defer></script><script src="freshdesk-mobile.js?v=3.0.0" defer></script><script src="freshdesk-history.js?v=3.4.0" defer></script><script src="freshdesk-stock.js?v=3.5.0" defer></script><script src="freshdesk-insights.js?v=3.4.0" defer></script><script src="freshdesk-rayon.js?v=3.5.0" defer></script></body></html>

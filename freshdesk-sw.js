@@ -1,5 +1,5 @@
 /* FreshDesk PWA V6 — cache only the static shell, never Supabase data. */
-const VERSION='freshdesk-portal-v3.4.1';
+const VERSION='freshdesk-portal-v3.5.0';
 const SHELL=[
  './',
  './index.html',
@@ -15,19 +15,21 @@ const SHELL=[
  './freshdesk-insights.css?v=3.0.0',
  './freshdesk-rayon.css?v=3.3.0',
  './freshdesk-polish.css?v=3.0.1',
- './freshdesk-ui.js?v=3.0.0',
+ './freshdesk-navigation.css?v=3.5.0',
+ './freshdesk-navigation.js?v=3.5.0',
+ './freshdesk-ui.js?v=3.5.0',
  './freshdesk-orders.js?v=3.4.1',
  './freshdesk-deliveries.js?v=3.4.1',
  './freshdesk-deliveries.css?v=3.4.0',
  './freshdesk-inventory.js?v=3.4.0',
  './freshdesk-analytics-core.js?v=1.0.1',
  './freshdesk-rayon-core.js?v=3.1.0',
- './freshdesk-v5.js?v=5.0.0',
+ './freshdesk-v5.js?v=5.0.1',
  './freshdesk-mobile.js?v=3.0.0',
  './freshdesk-history.js?v=3.4.0',
- './freshdesk-stock.js?v=3.4.1',
+ './freshdesk-stock.js?v=3.5.0',
  './freshdesk-insights.js?v=3.4.0',
- './freshdesk-rayon.js?v=3.4.0',
+ './freshdesk-rayon.js?v=3.5.0',
  './assets/catalogue.webp',
  './assets/commande.webp',
  './assets/manrope.woff2',

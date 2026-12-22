@@ -77,13 +77,6 @@
   if(!document.hidden&&currentDay!==inventory.day(new Date()))render();
  }
 
- function changeView(next){
-  open=next;
-  document.body.classList.toggle('fle-stock-mode',open);
-  document.querySelectorAll('[data-stock-open]').forEach(el=>el.classList.toggle('active',open));
-  if(open)document.querySelectorAll('.side [data-view],.fle-mobile-nav [data-view]').forEach(el=>el.classList.remove('active'));
-  if(open)render()
- }
  function needAdmin(){
   if(state.server&&!state.admin){
    $('adminBtn')?.click();
@@ -358,9 +351,10 @@
    '<section class="fle-stock-movements"><strong>Derniers mouvements</strong><ul id="fleStockMovementHistory"></ul></section></form>';
   document.body.appendChild(dialog);
   mountBatch();
-  document.querySelectorAll('[data-stock-open]').forEach(btn=>btn.addEventListener('click',()=>changeView(true)));
-  // The core catalogue/order links have their own click handlers.
-  document.addEventListener('click',e=>{if(e.target.closest('[data-view],[data-rayon-open]'))changeView(false)},true);
+  window.FreshDeskNavigation.register('stock',{
+   show(){open=true;render()},
+   hide(){open=false}
+  });
   panel.querySelectorAll('[data-inventory]').forEach(button=>button.onclick=()=>{
    const control=$('fleStockFilter');
    control.value=control.value===button.dataset.inventory?'all':button.dataset.inventory;
@@ -410,12 +404,8 @@
    if(e.detail?.ok&&dialog.open)dialog.close();
    else if(dialog.open&&e.detail?.message)$('fleStockError').textContent=e.detail.message;
   });
-  window.addEventListener('fle:state',e=>{state=e.detail||state;if(open)changeButtons();render()});
+  window.addEventListener('fle:state',e=>{state=e.detail||state;render()});
   window.dispatchEvent(new Event('fle:request-state'));
- }
- function changeButtons(){
-  document.querySelectorAll('[data-stock-open]').forEach(x=>x.classList.add('active'));
-  document.querySelectorAll('.side [data-view],.fle-mobile-nav [data-view]').forEach(x=>x.classList.remove('active'));
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();

@@ -39,20 +39,6 @@
     e.preventDefault();document.getElementById('search')?.focus();
    }
   });
-  // Use the native view buttons. This animation never updates order state.
-  const workplace=document.querySelector('.workspace');
-  document.querySelectorAll('[data-view],[data-layout]').forEach(button=>{
-   button.addEventListener('click',()=>{
-    if(!workplace||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-    workplace.classList.remove('fle-switch');
-    void workplace.offsetWidth;
-    workplace.classList.add('fle-switch');
-   });
-  });
-  workplace?.addEventListener('animationend',e=>{
-   if(e.target!==workplace)return;
-   workplace.classList.remove('fle-switch');
-  });
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});
  else setup();
