@@ -125,8 +125,8 @@
   }
   return dateStats(p,rows,totals)+
    chartBars('Quantités commandées et reçues',monthlySeries(rows),['ordered','received'])+
-   '<div class="fle-ins-two"><div><h3>Commande actuelle</h3><p>'+fr.format(p.qty)+' '+esc(p.unit)+' en préparation</p>'+
-   '<small>'+(p.analytics?.sentQty?'Déjà marquée envoyée : '+fr.format(p.analytics.sentQty)+' '+esc(p.unit):'Aucune commande envoyée en attente pour cette référence')+'</small></div>'+
+   '<div class="fle-ins-two"><div><h3>Commande · '+esc(window.FreshDeskOrders.label(state.orderDay,true))+'</h3><p>'+fr.format(p.qty)+' '+esc(p.unit)+' en préparation</p>'+
+   '<small>'+(p.analytics?.sentQty?'Déjà marquée envoyée : '+fr.format(p.analytics.sentQty)+' '+esc(p.unit):'Aucun envoi enregistré pour cette commande')+'</small></div>'+
    '<div><h3>Historique de la référence</h3><p>'+fr.format(totals.exit)+' '+esc(p.unit)+' sortis manuellement</p>'+
    '<small>Aucune vente caisse n’est importée automatiquement.</small></div></div>';
  }

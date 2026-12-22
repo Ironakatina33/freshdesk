@@ -64,5 +64,23 @@
    for(const p of products)p.inventoryCompletedAt=at;
   }
  }
- window.FreshDeskInventory=Object.freeze({read,summary,day,label,record,previousEvent});
+ // Snapshot du périmètre et des valeurs réellement présentés à l'équipe.
+ function batch(products,now=new Date()){
+  const {pending,today}=summary(products,now),ready=[],missing=[],fields=[];
+  for(const p of products){
+   if(!pending.has(p.id))continue;
+   fields.push([p.id,p.name,p.unit,p.stock,p.stockUpdatedAt,p.countedAt]);
+   if(Number.isSafeInteger(p.stock)&&p.stock>=0&&p.stock<=1000000)ready.push(p);
+   else missing.push(p);
+  }
+  return {ready,missing,token:JSON.stringify([today,fields])};
+ }
+ function confirmBatch(products,token,at){
+  const selection=batch(products,new Date(at));
+  if(!selection.ready.length||token!==selection.token)return null;
+  for(const p of selection.ready)p.countedAt=at;
+  if(!selection.missing.length)for(const p of products)p.inventoryCompletedAt=at;
+  return selection;
+ }
+ window.FreshDeskInventory=Object.freeze({read,summary,day,label,record,previousEvent,batch,confirmBatch});
 })();

@@ -47,6 +47,11 @@
   const action=$('flePendingToggle'),filter=$('fleStockFilter').value;
   const watching=filter==='pending'||filter==='checked';
   action.hidden=!total;
+  const confirm=$('fleBatch');
+  confirm.hidden=!pending.size;
+  confirm.disabled=!!state.saving||!!state.conflict;
+  const locked=state.server&&!state.admin;
+  confirm.innerHTML=window.FreshUI.icon(locked?'lock':'check')+'Valider l’inventaire';
   action.setAttribute('aria-pressed',String(watching));
   action.textContent=watching?'Tout afficher':complete?'Tout vérifié':pending.size+' à vérifier';
   $('fleDaily').classList.toggle('is-done',complete);
@@ -98,7 +103,11 @@
   $('fleStockUnknown').textContent=String(unknown);
   $('fleStockOrders').textContent=String(ordered.length);
   $('fleStockNotice').hidden=!!state.server;
+  const groups=state.orderGroups||[],day=state.orderDay||'';
+  $('stockDelivery').hidden=groups.length<2;
+  window.FreshDeskDeliveries.choose($('stockDay'),groups,day);
   const receive=$('fleStockReceive');
+  receive.textContent=day?'Réceptionner · '+window.FreshDeskOrders.label(day,true):'Réceptionner la commande';
   receive.hidden=!ordered.length||!!(state.server&&!state.admin);
   receive.disabled=!ordered.length || state.saving || state.conflict || (state.server&&!state.admin);
   receive.title=!ordered.length?'Aucune quantité commandée':state.server&&!state.admin?'Active la gestion pour réceptionner':'';
@@ -220,8 +229,54 @@
    alert('Stock initial manquant pour '+unset.length+' produit(s). Fais d’abord leur inventaire pour éviter un stock erroné.');
    return;
   }
-  if(!confirm('Confirmer la réception de '+list.length+' produit(s) ?\n\nLe stock de chaque produit sera augmenté des quantités commandées.\nLes quantités de commande seront remises à zéro.\n\nImprimer un bon seul ne fait jamais cela.'))return;
-  window.dispatchEvent(new CustomEvent('fle:stock-commit',{detail:{type:'receive'}}));
+  if(!confirm(window.FreshDeskOrders.label(state.orderDay)+' · Confirmer la réception de '+list.length+' produit(s) ?\n\nLe stock de chaque produit sera augmenté des quantités commandées.\nLes quantités de commande seront remises à zéro.\n\nImprimer un bon seul ne fait jamais cela.'))return;
+  window.dispatchEvent(new CustomEvent('fle:stock-commit',{detail:{type:'receive',orderDay:state.orderDay||''}}));
+ }
+ function mountBatch(){
+  const dialog=document.createElement('dialog');
+  dialog.id='batchDialog';dialog.setAttribute('aria-labelledby','batchTitle');
+  dialog.innerHTML=`<header><h2 id="batchTitle">Valider l’inventaire</h2><button id="batchClose" type="button" aria-label="Fermer">${window.FreshUI.icon('close')}</button></header>
+   <p id="batchSummary"></p>
+   <p class="hint">Les quantités de réserve restent identiques. La validation concerne tous les produits actifs à vérifier, même ceux masqués par un filtre.</p>
+   <details id="batchReview"><summary>Voir les quantités</summary><ul id="batchRows"></ul></details>
+   <div id="batchMissing" hidden><p id="batchWarning"></p><button id="batchFill" type="button">Renseigner les quantités manquantes</button></div>
+   <p id="batchError" role="alert"></p>
+   <button id="batchConfirm" class="primary" type="button"></button>
+   <button id="batchCancel" type="button" class="text-btn">Annuler</button>`;
+  document.body.append(dialog);
+  let snapshot='';
+  $('batchClose').onclick=$('batchCancel').onclick=()=>dialog.close();
+  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
+  $('batchFill').onclick=()=>{
+   dialog.close();
+   inventoryFilter('unknown');
+   $('fleStockStatusFilter').value='active';render();
+  };
+  $('fleBatch').onclick=()=>{
+   if(!needAdmin())return;
+   const {ready,missing,token}=inventory.batch(state.products);
+   snapshot=token;
+   $('batchReview').open=false;
+   $('batchReview').hidden=!ready.length;
+   $('batchRows').innerHTML=ready.sort((a,b)=>a.name.localeCompare(b.name,'fr')).map(p=>
+    '<li><span>'+esc(p.name)+'</span><strong>'+esc(p.stock)+' '+esc(p.unit)+'</strong></li>').join('');
+   $('batchSummary').textContent=ready.length?window.FreshUI.count(ready.length,'produit')+' à confirmer en une fois':'Aucune quantité à confirmer';
+   $('batchMissing').hidden=!missing.length;
+   $('batchWarning').textContent=window.FreshUI.count(missing.length,'produit')+' sans quantité · '+missing.slice(0,3).map(p=>p.name).join(', ')+(missing.length>3?'…':'')+'. L’inventaire restera incomplet.';
+   $('batchConfirm').hidden=!ready.length;
+   $('batchConfirm').textContent='Je confirme les quantités ('+ready.length+')';
+   $('batchError').textContent='';
+   dialog.showModal();
+  };
+  $('batchConfirm').onclick=()=>{
+   if(!needAdmin())return;
+   window.dispatchEvent(new CustomEvent('fle:stock-commit',{detail:{type:'confirm-counts',token:snapshot}}));
+  };
+  window.addEventListener('fle:stock-feedback',event=>{
+   if(!dialog.open)return;
+   if(event.detail.ok){dialog.close();window.scrollTo({top:0,behavior:'instant'})}
+   else $('batchError').textContent=event.detail.message;
+  });
  }
  function mount(){
   if($('fleStockPanel'))return;
@@ -255,8 +310,12 @@
      <span id="fleLatestCount" hidden></span>
      <span id="fleInventorySync" hidden></span>
     </div>
-    <button id="flePendingToggle" type="button" aria-controls="fleStockRows"></button>
+    <div class="daily-actions">
+     <button id="flePendingToggle" type="button" aria-controls="fleStockRows"></button>
+     <button id="fleBatch" type="button" aria-haspopup="dialog">Valider l’inventaire</button>
+    </div>
    </section>
+   <label id="stockDelivery" class="day-switch" hidden>Livraison<select id="stockDay" aria-label="Livraison à réceptionner"></select></label>
    <div class="fle-stock-stats" role="group" aria-label="Filtrer le stock">
     <button data-inventory="low"><strong id="fleStockLow">0</strong>À surveiller</button>
     <button data-inventory="unknown"><strong id="fleStockUnknown">0</strong>Sans quantité</button>
@@ -298,6 +357,7 @@
    '<button type="submit" id="fleStockSubmit" class="fle-stock-submit">Enregistrer le stock</button>'+
    '<section class="fle-stock-movements"><strong>Derniers mouvements</strong><ul id="fleStockMovementHistory"></ul></section></form>';
   document.body.appendChild(dialog);
+  mountBatch();
   document.querySelectorAll('[data-stock-open]').forEach(btn=>btn.addEventListener('click',()=>changeView(true)));
   // The core catalogue/order links have their own click handlers.
   document.addEventListener('click',e=>{if(e.target.closest('[data-view],[data-rayon-open]'))changeView(false)},true);
@@ -337,6 +397,7 @@
   });
   $('fleStockType').addEventListener('change',updateType);
   $('fleStockForm').addEventListener('submit',submit);
+  $('stockDay').onchange=e=>window.dispatchEvent(new CustomEvent('fle:delivery-pick',{detail:{day:e.target.value}}));
   $('fleStockReceive').addEventListener('click',receive);
   $('fleStockReceiveOrder')?.addEventListener('click',receive);
   $('fleStockMarkSent')?.addEventListener('click',()=>window.dispatchEvent(new Event('fle:order-sent')));

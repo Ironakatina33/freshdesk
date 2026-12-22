@@ -7,6 +7,7 @@
  const clone=v=>JSON.parse(JSON.stringify(v));
  const clean=v=>Array.isArray(v)?v.filter(p=>p&&typeof p.name==='string').slice(0,3000).map(p=>({
   id:String(p.id||''),name:String(p.name).slice(0,100),category:p.category==='Légume'?'Légume':'Fruit',
+  deliveryOrders:window.FreshDeskOrders.normalize(p.deliveryOrders),
   qty:Math.max(0,Math.floor(Number(p.qty)||0)),unit:String(p.unit||'Colis').slice(0,30),
   status:p.status==='paused'?'paused':'active',seasons:Array.isArray(p.seasons)?p.seasons.slice(0,8):[],note:String(p.note||'').slice(0,500),
   stock:p.stock===null||p.stock===undefined||p.stock===''?null:Math.max(0,Math.floor(Number(p.stock)||0)),
@@ -72,6 +73,11 @@
    if(!before){changes.push({label:after.name,description:'Produit ajouté'});continue}
    if(!after){changes.push({label:before.name,description:'Produit supprimé'});continue}
    const parts=[];
+   for(const date of new Set([...Object.keys(before.deliveryOrders||{}),...Object.keys(after.deliveryOrders||{})])){
+    const prior=before.deliveryOrders?.[date],next=after.deliveryOrders?.[date];
+    if((prior?.qty||0)!==(next?.qty||0)||(prior?.sentQty||0)!==(next?.sentQty||0))
+     parts.push(window.FreshDeskOrders.label(date,true)+' · '+(prior?.qty||0)+' → '+(next?.qty||0)+(next?.sentQty?' · envoyée':''));
+   }
    if(before.qty!==after.qty)parts.push('Commande '+before.qty+' → '+after.qty);
    if((before.stock??null)!==(after.stock??null))parts.push('Stock '+(before.stock??'non renseigné')+' → '+(after.stock??'non renseigné'));
    if(after.countedAt&&before.countedAt!==after.countedAt)parts.push('Comptage confirmé · '+window.FreshDeskInventory.label(after.countedAt));
@@ -141,7 +147,7 @@
   warning.hidden=!storageError;
   warning.textContent=storageError?'L’enregistrement local est saturé. Exporte immédiatement ton historique.':'';
   if(!entries.length){body.innerHTML='<div class="fle-history-empty">Aucune version enregistrée pour le moment. Les prochaines sauvegardes seront ajoutées ici.</div>';return}
-  const current=clean(state?.products)||[],entry=entries.find(e=>e.id===selected)||entries[0];
+  const current=clean(state?.catalogue||state?.products)||[],entry=entries.find(e=>e.id===selected)||entries[0];
   selected=entry.id;
   const position=entries.indexOf(entry),prior=entries[position+1],changes=diff(prior?.products||[],entry.products);
   const currentDiff=diff(current,entry.products);
@@ -155,7 +161,7 @@
    target?.scrollIntoView({block:'nearest',inline:'nearest'})});
   $('fleHistoryRestore')?.addEventListener('click',()=>{
    if(!state||!currentDiff.length||state.server&&!state.admin||state.dirty||state.saving||state.conflict)return;
-   if(!confirm('Restaurer le catalogue du '+dateLabel(entry.at)+' ?\n'+currentDiff.length+' modification(s) seront appliquées.\nUne copie de l’état actuel sera conservée avant restauration.'))return;
+   if(!confirm('Restaurer le catalogue du '+dateLabel(entry.at)+' ?\n'+currentDiff.length+' modification(s) seront appliquées.\nLes commandes datées restent inchangées. Une copie de l’état actuel sera conservée avant restauration.'))return;
    record(current,'before-restore',state.version);
    window.dispatchEvent(new CustomEvent('fle:restore-request',{detail:{products:clone(entry.products),historyId:entry.id}}));
    $('fleHistoryDialog').close();

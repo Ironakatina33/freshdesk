@@ -1,0 +1,102 @@
+/* Livraisons et vérification de la réserve */
+@media screen{
+#deliveryPanel{margin:14px 0 0;padding:14px 16px 9px;border-radius:var(--round);box-shadow:var(--shadow);border:1px solid var(--line);background:var(--surface)}
+.delivery-head,.daily-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.delivery-head h2{font-size:1.13rem;letter-spacing:-.03em}
+#deliveryAdd{gap:6px;min-height:44px}
+#deliveryAdd svg{width:17px}
+#deliveryCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:7px;margin:10px 0 5px}
+#deliveryCards button{
+ position:relative;display:grid;justify-items:start;justify-content:start;align-content:center;
+ gap:3px;min-width:0;padding:11px 12px;color:var(--muted);background:var(--soft);border:1px solid transparent;text-align:left;
+}
+#deliveryCards button[aria-pressed=true]{color:var(--on);background:var(--accent)}
+#deliveryCards button[aria-pressed=false]:hover{border-color:var(--focus)}
+#deliveryCards strong{letter-spacing:-.02em;color:var(--ink);font-size:.98rem}
+#deliveryCards button[aria-pressed=true] strong{color:inherit}
+#deliveryCards button[aria-pressed=true]::after{
+ content:'';position:absolute;right:13px;top:15px;width:9px;height:5px;border:solid currentColor;
+ border-width:0 0 2px 2px;transform:rotate(-45deg)
+}
+#deliveryCards span,#deliveryCards small{font-size:.83rem;font-weight:625}
+#deliveryCards small{font-weight:780}
+#deliveryProducts{padding:7px 4px;gap:6px;min-height:44px;font-size:.9rem}
+#deliveryProducts svg{width:17px}
+#deliveryRemove{order:7}
+#deliveryDialog form{display:grid;gap:15px}
+#deliveryDialog header{margin:0}
+#deliveryDay{min-width:0;max-width:100%;text-align:left;appearance:none}
+#deliveryQuick{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#deliveryQuick button{display:grid;align-content:center;justify-items:center;gap:5px;padding:8px 0;color:var(--muted);font-size:.78rem}
+#deliveryQuick strong{font-size:1.03rem;color:var(--ink)}
+#deliveryQuick button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+#deliveryQuick button[aria-pressed=true] strong{color:inherit}
+#deliveryQuick button:disabled{text-decoration:line-through}
+#deliveryMode{border:0;min-width:0;display:grid;gap:6px;padding:0;margin:0}
+#deliveryMode legend{padding:0 0 8px;font-size:.9rem;font-weight:740}
+#deliveryMode label{display:flex;flex-direction:row;align-items:center;gap:10px;cursor:pointer;background:var(--soft);padding:11px;border:1px solid transparent;border-radius:12px;min-height:48px;color:var(--ink);font-size:.91rem}
+#deliveryMode label:has(input:checked){color:var(--accent);border-color:var(--accent);background:var(--tint)}
+#deliveryMode input[type=radio]{appearance:auto;flex:none;width:18px;height:18px;margin:0;padding:0;min-height:0;accent-color:var(--accent)}
+#deliveryMode small{display:block;color:var(--muted);font-size:.82rem;font-weight:560}
+#deliverySource,#batchDialog .hint{font-size:.87rem;font-weight:580;line-height:1.5;color:var(--muted)}
+#deliveryError:empty,#batchError:empty{display:none}
+#deliveryError,#batchError{color:var(--bad);font-size:.91rem;font-weight:680}
+#deliverySubmit,#batchConfirm{min-height:49px}
+.day-switch{
+ display:flex;flex-direction:row;align-items:center;gap:10px;min-width:0;min-height:44px;border-radius:12px;
+ padding-left:13px;background:var(--tint);color:var(--accent);font-size:.88rem;font-weight:750;
+}
+.day-switch select{flex:1;min-width:0;min-height:44px;padding-block:6px;background-color:transparent;color:inherit;border:0;font-size:.92rem;font-weight:800}
+.day-switch option{background:var(--surface);color:var(--ink)}
+#stockDelivery{margin-top:12px}
+#catalogDelivery{flex:0 1 355px}
+.daily-actions{justify-content:flex-end;flex-wrap:wrap}
+.daily-actions #fleBatch{background:var(--accent);border-color:var(--accent);color:var(--on);padding-inline:13px;gap:6px}
+#fleBatch svg{width:17px;height:17px;flex-shrink:0}
+.daily-actions #flePendingToggle:not([aria-pressed=true]){color:var(--accent);background:var(--tint)}
+#batchSummary{font-size:1.07rem;font-weight:760;margin-bottom:6px}
+#batchReview,#batchMissing{margin:13px 0;border-radius:12px;padding:0 12px;background:var(--soft);color:var(--ink)}
+#batchReview summary{padding:12px 0;cursor:pointer;font-size:.92rem;font-weight:740;color:var(--accent)}
+#batchRows{max-height:32dvh;overflow:auto;list-style:none;padding:0 4px 0 0;margin:0}
+#batchRows li{padding:8px 0;font-size:.88rem;border-top:1px solid var(--line);display:flex;align-items:center;gap:8px;justify-content:space-between;overflow-wrap:anywhere}
+#batchRows strong{white-space:nowrap}
+#batchMissing{color:var(--warn);background:var(--peach);padding:12px;line-height:1.45;font-weight:630;overflow-wrap:anywhere;font-size:.88rem}
+#batchFill{width:100%;margin-top:8px;font-size:.83rem;color:var(--warn)}
+#batchConfirm,#batchCancel{width:100%;margin-top:6px}
+@media(max-width:1050px){
+ #fleDaily{flex-direction:column;align-items:stretch}
+ .daily-actions{justify-content:flex-start}
+ .workspace .search-strip:has(#catalogDelivery:not([hidden])){flex-wrap:wrap}
+ #catalogDelivery{flex-basis:100%}
+}
+@media(max-width:700px){
+ #deliveryPanel{padding:10px 10px 6px;margin-top:10px}
+ .delivery-head h2{font-size:1.03rem}
+ #deliveryAdd{font-size:.84rem;padding:8px 12px}
+ #deliveryCards{grid-template-columns:repeat(auto-fit,minmax(min(91px,100%),1fr));gap:5px;margin:7px 0}
+ #deliveryCards button{padding:10px 5px;justify-items:center;justify-content:center;text-align:center;gap:4px}
+ #deliveryCards button[aria-pressed=true]::after{display:none}
+ #deliveryCards strong{font-size:.84rem}
+ #deliveryCards span,#deliveryCards small{font-size:.765rem}
+ #deliveryProducts{font-size:.835rem}
+ #deliveryDialog h2,#batchTitle{font-size:1.25rem}
+ #deliveryDialog form{gap:11px}
+ #deliveryQuick{gap:4px}
+ #deliveryQuick button{font-size:.74rem;border-radius:10px}
+ #deliveryMode label{padding:9px}
+ .daily-actions{display:grid;grid-template-columns:auto 1fr;gap:6px}
+ .daily-actions :is(#fleBatch,#flePendingToggle){font-size:.81rem;padding:8px;min-height:44px}
+ .day-switch{font-size:.815rem;padding-left:9px;gap:4px}
+ .day-switch select{padding-inline:7px 24px;font-size:.84rem;background-position:right 5px center}
+}
+@media(max-width:370px){
+ #deliveryCards{grid-template-columns:repeat(auto-fit,minmax(min(77px,100%),1fr))}
+ #deliveryCards strong{font-size:.76rem}
+ #deliveryCards span,#deliveryCards small{font-size:.73rem}
+ #deliveryCards button{padding:10px 3px}
+ #deliveryQuick button{font-size:.7rem}
+ .daily-actions :is(#fleBatch,#flePendingToggle){font-size:.76rem;padding-inline:7px}
+ #fleBatch svg{display:none}
+ .day-switch select{font-size:.8rem}
+}
+}

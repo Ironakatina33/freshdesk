@@ -186,7 +186,7 @@ function resultRow(p){
  const text=E("span","result-copy");
  const stock=!known(p)?"Réserve à compter":p.stock===0?"Réserve vide":p.stock+" "+p.unit+" en réserve";
  text.append(E("strong","",p.name),E("small","",stock));
- if(blockedRefill(p)&&p.qty>0)text.append(E("small","","Commande · "+p.qty+" "+p.unit));
+ if(blockedRefill(p)&&p.qty>0)text.append(E("small","",window.FreshDeskOrders.label(state.orderDay,true)+" · "+p.qty+" "+p.unit));
  if(p.status==="paused")text.append(E("small","rayon-proposed","En pause"));
  else if(plan.locations.get(p.id)?.suggested)text.append(E("small","rayon-proposed","Placement proposé"));
  main.append(productArt(p),text);row.append(main);
@@ -967,7 +967,7 @@ function details(id,initial){
  const refId=referenceId(p),product=state.products.find(item=>item.id===refId);
  if(!product)return;
  const start=initial||(dialog.open&&id===selected&&dialog.querySelector('[data-section][aria-pressed=true]')?.dataset.section)||"placement";
- selected=id;let loc=plan.locations.get(id);let host=$("rayonDetails");host.replaceChildren();$("rayonDialogTitle").textContent=p.name+(ordinal(p)?" · "+ordinal(p)+"/2":"");host.append(E("p","rayon-sub",p.category+" · "+(known(p)?p.stock+" "+p.unit+" en réserve":"Réserve non inventoriée")+(p.qty>0?" · "+p.qty+" "+p.unit+" en commande":"")));
+ selected=id;let loc=plan.locations.get(id);let host=$("rayonDetails");host.replaceChildren();$("rayonDialogTitle").textContent=p.name+(ordinal(p)?" · "+ordinal(p)+"/2":"");host.append(E("p","rayon-sub",p.category+" · "+(known(p)?p.stock+" "+p.unit+" en réserve":"Réserve non inventoriée")+(p.qty>0?" · "+p.qty+" "+p.unit+" en commande · "+window.FreshDeskOrders.label(state.orderDay,true):"")));
  let fills=E("div","rayon-fill-options");for(const [val,label] of [[0,"Vide"],[25,"< 50 %"],[75,"50–99 %"],[100,"Plein"]])fills.append(button(label,()=>{if(!need())return;fire("fle:shelf-set",{id:refId,value:val});details(id)},"rayon-fill-btn "+fillClass(val)+(p.shelfFill===val?" current":"")));host.append(E("h3","","Remplissage observé"),fills,button("Non renseigné",()=>{if(!need())return;fire("fle:shelf-set",{id:refId,value:""});details(id)},"rayon-link"));
  const row=E("div","rayon-detail-actions");row.append(button("Ajuster la réserve",()=>{if(!need())return;dialog.close();fire("fle:stock-edit",{id:refId})}),button("Statistiques",()=>{dialog.close();fire("fle:insights-open",{id:refId})}));host.append(row);
  const sectionNav=E("div","rayon-detail-nav");

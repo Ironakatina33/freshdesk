@@ -290,6 +290,73 @@ try{
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).filter(p=>p.name==='Courgette'&&p.stock===5&&p.secondPlacement?.zone==='libre').length),1);
   await check('whole grid touch placement');
   await page.locator(nav+' [data-view=order]').click();await page.locator('#viewTitle').waitFor({state:'visible'});assert.equal(await page.locator('#viewTitle').textContent(),'Ma commande');await check('order');
-  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, daily inventory, all shelves, live shelf map, shortcuts, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
+  // Start another count on this isolated fixture. The second facing is still there.
+  await page.evaluate(()=>{
+   const data=JSON.parse(localStorage.getItem('freshdesk-products'));
+   for(const p of data){p.countedAt=null;p.inventoryCompletedAt=null}
+   data.find(p=>p.id==='sample-3').qty=4;
+   localStorage.setItem('freshdesk-products',JSON.stringify(data));
+  });
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator(nav+' [data-stock-open]').click();
+  await page.locator('#fleStockSearch').fill('courgette');
+  await page.locator('#fleBatch').click();
+  await page.locator('#batchReview summary').click();
+  assert.equal(await page.locator('#batchRows li').count(),2);
+  assert.match(await page.locator('#batchRows').innerText(),/0 Colis/);
+  await check('review all counts');
+  await page.locator('#batchCancel').click();
+  assert.equal(await page.locator('#fleStockTracked').innerText(),'0 / 2');
+  await page.locator('#fleBatch').click();
+  await page.locator('#batchConfirm').click();
+  assert.equal(await page.locator('#fleStockTracked').innerText(),'2 / 2');
+  assert.equal(await page.locator('#fleBatch').isVisible(),false);
+  await page.locator(nav+' [data-view=order]').click();
+  async function schedule(idx,mode){
+   await page.locator('#deliveryAdd').click();
+   const button=page.locator('#deliveryQuick button').nth(idx);
+   const date=await button.getAttribute('data-day');
+   await button.click();
+   assert.equal(await page.locator('#deliveryDay').inputValue(),date);
+   await page.locator('#deliveryMode input[value='+mode+']').check();
+   await check('schedule '+mode);
+   await page.locator('#deliverySubmit').click();
+   await page.locator('#deliveryDialog').waitFor({state:'hidden',timeout:3300});
+   return date;
+  }
+  const firstDay=await schedule(1,'move'),secondDay=await schedule(3,'copy');
+  const card=date=>page.locator('#deliveryCards button[data-day="'+date+'"]');
+  assert.equal(await card(secondDay).getAttribute('aria-pressed'),'true');
+  await page.locator('[data-qty=plus][data-id="sample-3"]').click();
+  assert.equal(await page.locator('[data-qty-input]').inputValue(),'5');
+  await card(firstDay).click();
+  assert.equal(await page.locator('[data-qty-input]').inputValue(),'4');
+  await check('two dated orders');
+  const label=await page.evaluate(day=>{
+   window.dispatchEvent(new Event('beforeprint'));
+   return window.FreshDeskOrders.label(day);
+  },firstDay);
+  assert.ok((await page.locator('#printSheet').textContent()).includes('Livraison · '+label));
+  await page.locator('#orderActions').click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#fleStockMarkSent').click();
+  assert.match(await card(firstDay).innerText(),/Envoyée/);
+  assert.doesNotMatch(await card(secondDay).innerText(),/Envoyée/);
+  await page.reload({waitUntil:'domcontentloaded'});
+  assert.equal(await page.locator('#catalogDay').inputValue(),firstDay);
+  await page.locator('#catalogDay').selectOption(secondDay);
+  assert.equal(await page.locator('[data-qty-input="sample-3"]').inputValue(),'5');
+  await page.locator(nav+' [data-stock-open]').click();
+  assert.equal(await page.locator('#stockDay').inputValue(),secondDay);
+  await page.locator('#stockDay').selectOption(firstDay);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#fleStockReceive').click();
+  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).find(p=>p.id==='sample-3'));
+  assert.equal(after.stock,9);assert.equal(after.qty,0);
+  assert.equal(after.deliveryOrders[firstDay],undefined);
+  assert.equal(after.deliveryOrders[secondDay].qty,5);
+  assert.equal(await page.locator('#fleStockTracked').innerText(),'2 / 2');
+  await check('receive only the selected day');
+  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, daily inventory, bulk validation, dated orders, all shelves, live shelf map, shortcuts, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
  }
 }finally{await browser.close()}
