@@ -90,15 +90,23 @@
   if(available.includes(target))throw Error('Cette date est déjà prévue. Ouvre-la depuis la liste des commandes.');
   if(source&&!available.includes(source))throw Error('Cette commande a changé. Rouvre la liste.');
   const lines=products.map(p=>line(p,source));
-  if(mode==='move'&&lines.some(l=>l.sentQty))throw Error('Annule le marquage de l’envoi avant de changer de date.');
   if(mode!=='new'&&lines.some(l=>!quantity(l.qty)))throw Error('Vérifie les quantités de la commande.');
+  if(mode==='move'&&lines.some((l,i)=>l.sentQty&&(l.qty!==l.sentQty||products[i].status!=='active'))){
+   throw Error('Les quantités ne correspondent plus à l’envoi enregistré. Vérifie la commande.');
+  }
   if(mode!=='new'){
    products.forEach((p,i)=>{
+    const item=lines[i];
+    if(mode==='copy'){
+     if(p.status==='active'&&item.qty)write(p,target,{qty:item.qty});
+     return;
+    }
+    // Changer la date déplace aussi le suivi de l'envoi sans le comptabiliser à nouveau.
     if(!source&&p.status!=='active')return;
-    if(lines[i].qty&&(mode==='move'||p.status==='active'))write(p,target,{qty:lines[i].qty});
-    if(mode==='move'&&!source)write(p,'',blank());
+    if(item.qty)write(p,target,item);
+    if(!source)write(p,'',blank());
+    else if(p.deliveryOrders)delete p.deliveryOrders[source];
    });
-   if(mode==='move'&&source)clear(products,source,true);
   }
   keepDates(products,[target]);
  }

@@ -324,22 +324,29 @@ try{
    await page.locator('#deliveryDialog').waitFor({state:'hidden',timeout:3300});
    return date;
   }
+  await page.locator('#orderActions').click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#fleStockMarkSent').click();
+  const originalSentAt=await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).find(p=>p.id==='sample-3').analytics.lastSentAt);
+  assert.ok(originalSentAt);
   const firstDay=await schedule(1,'move'),secondDay=await schedule(3,'copy');
   const card=date=>page.locator('#deliveryCards button[data-day="'+date+'"]');
   assert.equal(await card(secondDay).getAttribute('aria-pressed'),'true');
   await page.locator('[data-qty=plus][data-id="sample-3"]').click();
   assert.equal(await page.locator('[data-qty-input]').inputValue(),'5');
   await card(firstDay).click();
-  assert.equal(await page.locator('[data-qty-input]').inputValue(),'4');
+  assert.equal(await page.locator('[data-qty-input]').count(),0);
+  assert.match(await page.locator('.locked-qty').innerText(),/4 Colis/);
   await check('two dated orders');
   const label=await page.evaluate(day=>{
    window.dispatchEvent(new Event('beforeprint'));
    return window.FreshDeskOrders.label(day);
   },firstDay);
   assert.ok((await page.locator('#printSheet').textContent()).includes('Livraison · '+label));
-  await page.locator('#orderActions').click();
-  page.once('dialog',dialog=>dialog.accept());
-  await page.locator('#fleStockMarkSent').click();
+  const sent=await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).find(p=>p.id==='sample-3'));
+  assert.equal(sent.deliveryOrders[firstDay].lastSentAt,originalSentAt);
+  assert.equal(sent.analytics.sentQty,0);
+  assert.equal(sent.analytics.events.filter(e=>e.type==='ordered').length,1);
   assert.match(await card(firstDay).innerText(),/Envoyée/);
   assert.doesNotMatch(await card(secondDay).innerText(),/Envoyée/);
   await page.reload({waitUntil:'domcontentloaded'});

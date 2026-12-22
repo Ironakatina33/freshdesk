@@ -64,7 +64,7 @@ test('Sent snapshots, cancellation, receipts and statistics stay independent for
  assert.equal(O.setQty(a,fri,5),true);O.track(a,fri,'ordered');O.track(a,fri,'ordered');
  assert.equal(O.summary(list,wed).sent,1);assert.equal(O.summary(list,fri).sent,1);
  assert.equal(O.setQty(a,wed,3),false);assert.throws(()=>O.clear(list,wed,true));
- assert.throws(()=>O.plan(list,wed,sat,'move'));
+ assert.throws(()=>O.plan(list,wed,fri,'move'),/déjà prévue/);
  assert.equal(a.analytics.months[0].ordered,11);assert.equal(a.stock,5);
  O.track(a,fri,'cancel');assert.equal(a.analytics.months[0].ordered,6);
  assert.equal(O.line(a,wed).sentQty,4);assert.equal(O.line(a,fri).qty,5);
@@ -86,4 +86,31 @@ test('Delivery assets in the PWA match the application',()=>{
   const url=html.split('"').find(s=>s.startsWith(file+'?v='));
   assert.ok(url&&shell.includes('./'+url),file);
  }
+});
+
+test('Dating or rescheduling a previously sent basket keeps the original timestamp and one ledger entry',()=>{
+ const a=product('A',4),b=product('B',1),list=[a,b];
+ O.track(a,'','ordered');
+ const firstStamp=a.analytics.lastSentAt;
+ O.plan(list,'',wed,'move');
+ assert.equal(a.qty,0);assert.equal(a.analytics.sentQty,0);assert.equal(a.analytics.lastSentAt,null);
+ assert.equal(O.line(a,wed).lastSentAt,firstStamp);
+ assert.equal(O.summary(list,wed).count,2);assert.equal(O.summary(list,wed).sent,1);
+ O.plan(list,wed,fri,'copy');
+ assert.equal(O.line(a,fri).sentQty,0);
+ O.plan(list,wed,sat,'move');
+ assert.equal(O.line(a,sat).sentQty,4);assert.equal(O.line(a,sat).lastSentAt,firstStamp);
+ assert.deepEqual([...O.dates(list)],[fri,sat]);
+ assert.equal(O.line(b,sat).qty,1);assert.equal(O.line(b,sat).sentQty,0);
+ assert.equal(a.analytics.events.length,1);assert.equal(a.analytics.months[0].ordered,4);
+ assert.equal(a.stock,5);
+ O.track(a,sat,'cancel');
+ assert.equal(a.analytics.months[0].ordered,0);assert.equal(O.line(a,fri).qty,4);
+});
+test('A mismatched sent snapshot cannot partially move a basket',()=>{
+ const a=product('A',3),b=product('B',2),list=[a,b];
+ O.track(b,'','ordered');b.qty=4;
+ const before=JSON.stringify(list);
+ assert.throws(()=>O.plan(list,'',wed,'move'),/envoi enregistré/);
+ assert.equal(JSON.stringify(list),before);
 });

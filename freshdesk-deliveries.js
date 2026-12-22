@@ -14,13 +14,14 @@
  }
  function mount({context,pick,apply,manage,showCatalog}){
   const modal=$('deliveryDialog'),form=$('deliveryForm'),field=$('deliveryDay');
-  let origin,signature,editing=false;
+  let origin,signature,sourceLabel,hasSent,editing=false;
   const modes=[...form.querySelectorAll('input[name="how"]')];
   const mode=()=>editing?'move':form.elements.how.value;
   function refresh(){
    const value=field.value;
    $('deliveryDateLabel').textContent=model.validDate(value)?'Livraison · '+model.label(value):'Date de livraison';
    $('deliveryError').textContent='';
+   $('deliverySource').textContent=sourceLabel+(hasSent&&mode()==='move'?' · Le statut et l’heure de l’envoi sont conservés.':'');
    for(const b of $('deliveryQuick').children)b.setAttribute('aria-pressed',String(b.dataset.day===value));
    $('deliverySubmit').textContent=mode()==='move'?'Enregistrer la date':mode()==='copy'?'Créer la copie':'Créer la commande';
   }
@@ -33,8 +34,10 @@
    $('deliveryTitle').textContent=move?'Modifier la livraison':'Planifier une commande';
    $('deliveryMoveText').textContent=day?'Changer la date actuelle':'Dater la commande actuelle';
    $('deliveryMode').hidden=move||!current.count;
-   modes[1].parentElement.hidden=!!current.sent;
-   $('deliverySource').textContent='Commande actuelle · '+model.label(day)+' · '+window.FreshUI.count(current.count,'produit');
+   hasSent=current.sent>0;
+   modes[1].parentElement.hidden=!!day&&hasSent;
+   sourceLabel='Commande actuelle · '+model.label(day)+' · '+window.FreshUI.count(current.count,'produit')+
+    (hasSent?(current.sent===current.count?' · Envoyée':' · En partie envoyée'):'');
    const group=$('deliveryQuick');
    group.replaceChildren();
    const taken=new Set(model.dates(products));
@@ -86,7 +89,6 @@
    $('catalogDelivery').hidden=order||groups.length<2;
    $('deliveryProducts').hidden=!current.count;
    $('deliveryRemove').hidden=!day||!!current.sent;
-   $('deliveryReschedule').hidden=!!current.sent;
    $('deliveryReschedule').lastChild.textContent=day?'Modifier la date':'Attribuer une date';
    $('orderTitle').textContent=day?model.label(day):'Commande sans date';
    choose($('catalogDay'),groups,day);

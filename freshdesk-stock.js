@@ -121,8 +121,8 @@
   if(sentOrder){
    const inOrder=!!document.querySelector('.tabs [data-view="order"].active')&&!open;
    sentOrder.hidden=!inOrder||(state.server&&!state.admin);
-   sentOrder.disabled=!ordered.length||state.saving||state.conflict;
    const already=ordered.filter(p=>p.analytics?.sentQty>0);
+   sentOrder.disabled=already.length===ordered.length||state.saving||state.conflict;
    sentOrder.title=already.length===ordered.length&&ordered.length>0?'Commande déjà marquée envoyée':'Enregistre les quantités envoyées, sans contacter le fournisseur';
   }
   const cancel=$('fleStockCancelSent');
