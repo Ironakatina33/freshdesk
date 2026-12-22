@@ -69,3 +69,51 @@
  .fle-shelf-quick-label select{flex-basis:104px;font-size:.8rem;padding-left:6px;padding-right:19px;background-position:right 3px center}
 }
 }
+
+/* Suivi quotidien partagé avec la commande */
+@media screen{
+#fleDailyBar{
+ display:block;width:min(100%,260px);margin-top:9px;height:7px;appearance:none;
+ border-radius:8px;overflow:hidden;border:0;background:#67381329;color:var(--accent);accent-color:var(--accent);
+}
+#fleDailyBar::-webkit-progress-bar{background:transparent}
+#fleDailyBar::-webkit-progress-value{background:var(--accent);border-radius:8px}
+#fleDailyBar::-moz-progress-bar{background:var(--accent);border-radius:8px}
+html[data-fle-theme=dark] #fleDailyBar{background:#ffdfbb33}
+#fleDaily{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin-top:12px;
+ border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);
+}
+.daily-log{display:grid;gap:2px;min-width:0;font-size:.86rem;color:var(--muted);font-weight:650}
+.daily-log strong{color:var(--ink);font-weight:780;font-size:1rem}
+#fleDaily.is-done .daily-log strong,.fle-stock-product-link .stock-when.counted{color:var(--accent)}
+#fleInventorySync{font-size:.79rem;color:var(--warn)}
+#flePendingToggle{flex:none;padding-inline:16px;color:var(--on);background:var(--accent);border-color:transparent}
+#flePendingToggle[aria-pressed=true],#fleDaily.is-done #flePendingToggle{color:var(--accent);background:var(--tint)}
+#fleOrderCheck{
+ display:flex;justify-content:flex-start;align-items:center;gap:11px;width:100%;margin-top:12px;
+ color:var(--warn);font-size:.9rem;line-height:1.35;padding:9px 14px;text-align:left;background:var(--surface);
+}
+#fleOrderCheck.is-done{color:var(--accent)}
+#fleOrderCheck strong,#fleOrderCheck small{display:block}
+#fleOrderCheck small{color:var(--muted);font-weight:620;font-size:.83rem;margin-top:2px}
+#fleOrderCheck span:last-child{margin-left:auto;font-size:1.35rem}
+.fle-stock-product-link .stock-when{font-size:.8rem;margin-top:3px;line-height:1.4}
+#fleStockWhen{font-size:.87rem;font-weight:650;color:var(--accent);margin-top:-11px}
+#fleCountNote{font-size:.87rem;line-height:1.4;color:var(--muted)}
+#fleStockSubmit{background:var(--accent);border-color:transparent;color:var(--on)}
+@media(max-width:700px){
+ #fleDaily{gap:9px;padding:11px 12px;margin-top:10px}
+ .daily-log{font-size:.77rem;line-height:1.4}
+ .daily-log strong{font-size:.88rem}
+ #fleInventorySync,.fle-stock-product-link .stock-when{font-size:.74rem}
+ #flePendingToggle{font-size:.82rem;padding-inline:11px}
+ #fleOrderCheck{font-size:.86rem;gap:9px;padding:9px 11px}
+ #fleOrderCheck small{font-size:.76rem}
+}
+@media(max-width:370px){
+ #fleDaily{flex-direction:column;align-items:stretch}
+ .daily-log{gap:1px}
+ #fleStockType{font-size:.88rem}
+}
+}

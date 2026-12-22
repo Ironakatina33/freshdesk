@@ -260,25 +260,162 @@ function faceButton(zone,items){
 // never filtering the other faces out. The detailed plan remains optional.
 const currentGrid=()=>$("rayonBoard").querySelector(".whole-rayon");
 const summaryFill=v=>v===100?"Plein":v===75?"50–99 %":v===25?"< 50 %":v===0?"Vide":"À vérifier";
-const sectionTop=()=>document.querySelector(".top").offsetHeight+$("rayonSticky").offsetHeight+6;
+function sectionTop(){
+ const sticky=$("rayonSticky");
+ return document.querySelector(".top").offsetHeight+(getComputedStyle(sticky).position==="sticky"?sticky.offsetHeight:0)+6;
+}
 function jumpTo(node,focus=true){
  if(!node)return;
  if(focus)node.focus({preventScroll:true});
  const top=node.getBoundingClientRect().top+window.scrollY-sectionTop();
  window.scrollTo({top:Math.max(0,top),behavior:"instant"});
 }
+// Plan de dessus et vue de face. Les petites cases servent uniquement à
+// retrouver le grand panier correspondant. Aucune écriture depuis cet aperçu.
+function mountLocator(){
+ const map=$("rayonCompass");
+ for(const z of R().zones){
+  const pair=E("div","compass-face");
+  pair.dataset.side=z.id;
+  const go=button("",()=>jumpZone(z.id));
+  go.dataset.jump=z.id;
+  const direction=z.id==="saison"?"Vitrine":z.id==="libre"?"Magasin":"";
+  go.append(E("strong","",z.icon));
+  if(direction)go.append(E("span","",direction));
+  go.setAttribute("aria-label","Aller à la face "+z.icon+(direction?" · "+direction:""));
+  go.setAttribute("aria-controls","rayonBoard");
+  pair.append(go);map.append(pair);
+ }
+ const cold=button("",()=>jumpZone("fridge"));
+ cold.dataset.jump="fridge";cold.setAttribute("aria-controls","rayonBoard");
+ cold.append(symbol("snow"),E("span","","Frigo"));map.append(cold);
+ $("rayonLoose").onclick=()=>jumpZone("unplaced");
+ $("rayonSceneRows").addEventListener("click",event=>{
+  const line=event.target.closest("[data-scene-level]");
+  if(!line)return;
+  const zone=$("rayonScene").dataset.zone;
+  const section=currentGrid()?.querySelector('[data-overview-zone="'+zone+'"]');
+  const row=section?.querySelector('[data-shelf-level="'+line.dataset.sceneLevel+'"]');
+  if(!row)return;
+  closeFilters();
+  const slot=event.target.closest("[data-slot]")?.dataset.slot;
+  const tile=slot&&row.querySelector('[data-cell="'+slot+'"]');
+  if(tile){
+   currentGrid().querySelectorAll(".targeted").forEach(el=>el.classList.remove("targeted"));
+   highlight=tile.dataset.facing||null;
+   tile.classList.add("targeted");
+   scrollToTile(tile);
+  }else jumpTo(row);
+  lastJump={section,row,y:scrollY};
+  refreshShortcuts();
+ });
+}
+function prepareLocator(products,unplaced){
+ const map=$("rayonCompass"),cold=map.querySelector('[data-jump="fridge"]');
+ const side=R().fridgeFace(products);
+ const parent=map.querySelector('[data-side="'+side+'"]');
+ if(cold.parentElement!==parent)parent.prepend(cold);
+ cold.setAttribute("aria-label","Aller au frigo · "+zoneName(side));
+ cold.title="Frigo sur la "+zoneName(side).toLowerCase();
+ const loose=$("rayonLoose");
+ loose.hidden=!unplaced.length||!!placing;
+ loose.textContent="À placer · "+unplaced.length;
+ loose.setAttribute("aria-label","Voir les produits à placer · "+unplaced.length);
+ $("rayonScene").removeAttribute("data-zone");
+}
+function sceneLine(zone,row,i){
+ const level=i+1;
+ const b=button("",null,"scene-line");
+ b.dataset.sceneLevel=level;
+ b.setAttribute("aria-controls","rayonBoard");
+ b.setAttribute("aria-label","Aller à l’étagère "+level+" · "+zoneName(zone)+" · "+window.FreshUI.count(row.capacity,"case"));
+ const line=E("span","scene-stock");
+ line.setAttribute("aria-hidden","true");line.style.setProperty("--capacity",row.capacity);
+ const valid=placing?new Set(R().freeStarts(row,placing.span,placing.duplicate?null:placing.id)):null;
+ for(let n=1;n<=row.capacity;n++){
+  const id=row.slots.get(n);
+  if(!id&&row.occupied.has(n))continue;
+  const p=id&&find(id),span=row.widths.get(id)||1;
+  const slot=E("span","scene-slot");
+  slot.dataset.slot=String(n);
+  slot.style.gridColumn=n+" / span "+span;
+  if(p){
+   slot.classList.add(p.status==="paused"?"held":fillClass(p.shelfFill));
+   if(!onlyActive||p.status==="active"||placing)slot.append(productArt(p));
+   slot.title=p.name+" · "+positionText(plan.locations.get(id));
+   if(id===placing?.id)slot.classList.add("scene-origin");
+  }else{
+   slot.classList.add(valid?.has(n)?"possible":"vacant");
+   slot.title="Case "+n+" · Libre";
+  }
+  line.append(slot);
+ }
+ b.append(E("span","scene-number",String(level)),line);
+ return b;
+}
+function drawScene(section,row){
+ if(!section)return;
+ const zone=section.dataset.overviewZone,scene=$("rayonScene"),host=$("rayonSceneRows");
+ if(scene.dataset.zone!==zone){
+  scene.dataset.zone=zone;
+  host.replaceChildren();
+  const rows=plan.shelves.get(zone)||[];
+  $("rayonSceneName").textContent=zone==="unplaced"?"Hors rayon":zoneName(zone);
+  host.classList.toggle("many-levels",rows.length>4);
+  if(rows.length){
+   rows.forEach((shelf,i)=>host.append(sceneLine(zone,shelf,i)));
+  }else{
+   const group=E("span","scene-loose");
+   group.setAttribute("aria-hidden","true");
+   for(const tile of [...section.querySelectorAll("[data-facing]")].slice(0,12)){
+    group.append(productArt(find(tile.dataset.facing)));
+   }
+   host.append(group);
+  }
+ }
+ const active=row?.dataset.shelfLevel;
+ const marked=section.querySelector(".targeted");
+ const markedLevel=marked?.closest(".whole-shelf")?.dataset.shelfLevel;
+ for(const b of host.querySelectorAll("[data-scene-level]")){
+  if(b.dataset.sceneLevel!==active){b.removeAttribute("aria-current");continue}
+  if(!b.hasAttribute("aria-current")&&host.classList.contains("many-levels")){
+   const area=host.getBoundingClientRect(),line=b.getBoundingClientRect();
+   if(line.bottom>area.bottom)host.scrollTop+=line.bottom-area.bottom;
+   else if(line.top<area.top)host.scrollTop-=area.top-line.top;
+  }
+  b.setAttribute("aria-current","location");
+ }
+ const old=host.querySelector(".scene-target");
+ const next=markedLevel&&marked?.dataset.cell?host.querySelector('[data-scene-level="'+markedLevel+'"] [data-slot="'+marked.dataset.cell+'"]'):null;
+ if(next!==old){
+  old?.classList.remove("scene-target");next?.classList.add("scene-target");
+ }
+}
+function scrollToTile(tile){
+ const row=tile.closest(".whole-shelf")||tile;
+ const near=tile.getBoundingClientRect().bottom-row.getBoundingClientRect().top<innerHeight-sectionTop()-110;
+ jumpTo(near?row:tile,false);
+ (tile.disabled||!tile.matches("button")?row:tile).focus({preventScroll:true});
+ lastJump={section:tile.closest(".whole-face"),row,y:scrollY};
+ refreshShortcuts();
+}
+
 let jumpFrame=0,lastJump=null;
 function refreshShortcuts(){
  if(jumpFrame||!open||$("rayonShortcuts").hidden)return;
  jumpFrame=requestAnimationFrame(()=>{
   jumpFrame=0;
-  if(!open||!currentGrid())return;
+  if(!open||!currentGrid()||$("rayonShortcuts").hidden)return;
   const edge=sectionTop()+12;
   const heads=[...currentGrid().children];
   const end=scrollY+innerHeight>=document.documentElement.scrollHeight-3;
   if(lastJump&&(lastJump.y!==scrollY||!lastJump.section.isConnected))lastJump=null;
-  const current=lastJump?.section||(end?heads.at(-1):heads.filter(n=>n.getBoundingClientRect().top<=edge).at(-1)||heads[0]);
-  for(const b of $("rayonShortcuts").children){
+  const physical=heads.filter(s=>s.dataset.overviewZone!=="unplaced");
+  const current=lastJump?.section||(end?physical.at(-1):heads.filter(n=>n.getBoundingClientRect().top<=edge).at(-1)||heads[0]);
+  const rows=[...current.querySelectorAll(".whole-shelf")];
+  const level=lastJump?.row||rows.filter(n=>n.getBoundingClientRect().top<=edge+45).at(-1)||rows[0];
+  drawScene(current,level);
+  for(const b of $("rayonShortcuts").querySelectorAll("[data-jump]")){
    if(b.dataset.jump===current?.dataset.overviewZone)b.setAttribute("aria-current","location");
    else b.removeAttribute("aria-current");
   }
@@ -302,12 +439,8 @@ function highlightGrid(id,scroll=true){
  highlight=id;
  grid.querySelectorAll(".targeted").forEach(el=>el.classList.remove("targeted"));
  tile.classList.add("targeted");
- if(scroll){
-  const row=tile.closest(".whole-shelf")||tile;
-  const near=tile.getBoundingClientRect().bottom-row.getBoundingClientRect().top<innerHeight-sectionTop()-110;
-  jumpTo(near?row:tile,false);
-  tile.focus({preventScroll:true});
- }
+ if(scroll)scrollToTile(tile);
+ else refreshShortcuts();
 }
 function overviewProduct(p,loc,unplaced=false){
  const paused=p.status==="paused",number=ordinal(p);
@@ -320,7 +453,13 @@ function overviewProduct(p,loc,unplaced=false){
   tag.append(E("span","whole-number",slot));
   if(slot.length>3)tag.classList.add("wide-number");
  }
- tag.append(productArt(p));
+ const fruit=productArt(p);
+ if(!unplaced&&!paused&&!fruit.querySelector(".generic")){
+  // Les fruits superposés indiquent le remplissage approximatif du panier.
+  const pile=p.shelfFill===100?5:p.shelfFill===75?3:1;
+  for(let i=1;i<pile;i++)fruit.append(fruit.firstElementChild.cloneNode(true));
+ }
+ tag.append(fruit);
  if(number){
   tag.append(E("span","whole-double",number+"/2"));
   tile.dataset.occurrence=String(number);
@@ -364,12 +503,16 @@ function overviewShelf(zone,row,level){
   if(p&&onlyActive&&p.status!=="active"&&!placing){
    const held=E("span","whole-tile reserved");
    held.append(E("span","whole-number",String(n)),E("span","","En pause"));
-   held.dataset.cell=String(n);grid.append(held);continue;
+   held.dataset.cell=String(n);
+   held.style.setProperty("--span",row.widths.get(id)||1);
+   grid.append(held);continue;
   }
   const cell=p?overviewProduct(p,plan.locations.get(id)):overviewVacancy(zone,level,n,eligible?.has(n));
-  cell.dataset.cell=String(n);grid.append(cell);
+  cell.dataset.cell=String(n);
+  if(p&&row.widths.get(id)>1)cell.style.setProperty("--span",row.widths.get(id));
+  grid.append(cell);
  }
- grid.style.setProperty("--baskets",grid.childElementCount);
+ grid.style.setProperty("--baskets",row.capacity);
  shelf.append(head,grid);
  return shelf;
 }
@@ -377,7 +520,7 @@ function drawWhole(board,products){
  const wrapper=E("div","whole-rayon");
  const unplaced=products.filter(p=>plan.locations.get(p.id).zone==="unplaced"&&(!onlyActive||p.status==="active")).sort(ranked);
  const showUnplaced=!!unplaced.length&&!placing;
- $("rayonShortcuts").querySelector('[data-jump="unplaced"]').hidden=!showUnplaced;
+ prepareLocator(products,unplaced);
  if(placing){
   $("rayonPlacementName").textContent=(placing.duplicate?"2ᵉ position · ":"Placer · ")+find(placing.id).name;
   $("rayonPlacementHelp").textContent="Touche une case verte · "+window.FreshUI.count(placing.span,"case");
@@ -429,6 +572,8 @@ function drawWhole(board,products){
   section.append(head,grid);wrapper.append(section);
  }
  board.append(wrapper);
+ const start=wrapper.firstElementChild;
+ drawScene(start,start.querySelector(".whole-shelf"));
  if(placing&&!wrapper.querySelector(".eligible"))$("rayonPlacementHelp").textContent="Aucune place assez large. Annule pour modifier la largeur.";
  refreshShortcuts();
 }
@@ -949,7 +1094,16 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
     <div><strong id="rayonPlacementName"></strong><small id="rayonPlacementHelp"></small></div>
     <button id="cancelPlacement">Annuler</button>
    </div>
-   <nav id="rayonShortcuts" aria-label="Aller aux étagères" hidden></nav>
+   <nav id="rayonShortcuts" aria-label="Repères du rayon" hidden>
+    <div id="rayonCompass" role="group" aria-label="Îlot vu de dessus"></div>
+    <div id="rayonScene" role="group" aria-labelledby="rayonSceneName">
+     <div class="scene-head">
+      <strong id="rayonSceneName"></strong>
+      <button id="rayonLoose" data-jump="unplaced" aria-controls="rayonBoard" type="button" hidden>À placer</button>
+     </div>
+     <div id="rayonSceneRows"></div>
+    </div>
+   </nav>
    <div id="rayonFaceTabs" role="group" aria-label="Changer de face"></div>
    <div id="rayonHitNav" hidden>
     <span id="rayonHits" role="status"></span>
@@ -1013,14 +1167,7 @@ function mount(){if($("fleRayonPanel"))return;let tabs=document.querySelector(".
  $("rayonGoDlc").onclick=jumpDlc;
  $("cancelPlacement").onclick=cancelPlacement;
  $("rayonFocusBack").onclick=()=>{const saved=returnTo;returnTo=null;restoreView(saved)};
- for(const z of [...zones(),{id:"unplaced",icon:"À placer"}]){
-  const name=z.id==="unplaced"?"Voir les produits à placer":z.id==="fridge"?"Aller au frigo":"Aller à la face "+z.icon;
-  const link=button(z.id==="fridge"?"Frigo":z.icon,()=>jumpZone(z.id));
-  link.dataset.jump=z.id;
-  link.setAttribute("aria-label",name);
-  link.setAttribute("aria-controls","rayonBoard");
-  $("rayonShortcuts").append(link);
- }
+ mountLocator();
  window.addEventListener("scroll",refreshShortcuts,{passive:true});
  window.addEventListener("resize",refreshShortcuts);
  for(const z of zones()){

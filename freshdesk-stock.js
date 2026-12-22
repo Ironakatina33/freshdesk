@@ -16,7 +16,62 @@
   key==='mid'&&shelfFill(p)===75||key==='full'&&shelfFill(p)===100;
  // Réserve basse ne signifie pas rupture si le rayon est encore bien rempli.
  const low = p => known(p) && (Number(p.stock)===0 || (p.stockMin>0 && Number(p.stock)<=Number(p.stockMin)))&&!shelfHealthy(p);
- const date = value => {try{return new Date(value).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})}catch{return String(value||'')}};
+ const date = value => {try{return inventory.label(value)}catch{return 'Date inconnue'}};
+ const inventory=window.FreshDeskInventory;
+ let currentDay,editBaseline;
+ const baseline=p=>p&&JSON.stringify([p.stock,p.stockMin,p.unit,p.stockUpdatedAt,p.countedAt,p.status]);
+ function countInfo(p,now){
+  const at=inventory.read(p).countedAt;
+  if(at&&Date.parse(at)<=+now)return 'Compté '+(inventory.day(at)===inventory.day(now)?inventory.label(at,now).replace('Aujourd’hui ',''):'le '+inventory.label(at,now));
+  const legacy=p.stock!=null&&inventory.previousEvent(p,'Inventaire');
+  return legacy&&Date.parse(legacy)<=+now?'Ancienne saisie · '+inventory.label(legacy,now):'Aucun comptage daté';
+ }
+ function showInventory(products,now){
+  const daily=inventory.summary(products,now);
+  currentDay=daily.today;
+  const {pending,checked,completeAt,last,complete,total,legacy}=daily;
+  $('fleStockTracked').textContent=checked.size+' / '+total;
+  $('fleDailyBar').max=total||1;
+  $('fleDailyBar').value=checked.size;
+  $('fleLastComplete').textContent=completeAt?inventory.label(completeAt,now):'Aucun inventaire complet enregistré';
+  $('fleLastCompleteTitle').hidden=!completeAt;
+  const time=last&&inventory.label(last,now);
+  $('fleLatestCount').textContent=last?'Dernier comptage · '+time.replace('Aujourd’hui à ',''):
+    legacy?'Ancienne saisie · '+inventory.label(legacy,now):'';
+  $('fleLatestCount').hidden=(!last&&!legacy)||(completeAt&&last&&inventory.label(completeAt,now)===time);
+  const stale=navigator.onLine===false||$('syncDot')?.classList.contains('err');
+  const message=state.conflict?'Conflit · comptages non synchronisés':
+    !state.server?'Sur cet appareil uniquement':state.saving||state.dirty?'Synchronisation en attente…':stale?'Hors ligne · dernière copie disponible':'';
+  $('fleInventorySync').textContent=message;
+  $('fleInventorySync').hidden=!message;
+  const action=$('flePendingToggle'),filter=$('fleStockFilter').value;
+  const watching=filter==='pending'||filter==='checked';
+  action.hidden=!total;
+  action.setAttribute('aria-pressed',String(watching));
+  action.textContent=watching?'Tout afficher':complete?'Tout vérifié':pending.size+' à vérifier';
+  $('fleDaily').classList.toggle('is-done',complete);
+  const reminder=$('fleOrderCheck');
+  reminder.hidden=!total||!document.querySelector('.workspace.order-page');
+  reminder.classList.toggle('is-done',complete);
+  const title=complete?'Inventaire du jour complet':'Inventaire du jour · '+pending.size+' à vérifier';
+  const caption=message||(complete&&completeAt&&inventory.day(completeAt)===daily.today?'Terminé à '+inventory.label(completeAt,now).replace('Aujourd’hui à ',''):
+   !completeAt?'Aucun inventaire complet enregistré':'Dernier inventaire complet · '+inventory.label(completeAt,now));
+  reminder.innerHTML=window.FreshUI.icon(complete?'check':'history')+'<span><strong>'+esc(title)+'</strong><small>'+esc(caption)+'</small></span><span aria-hidden="true">›</span>';
+  return daily;
+ }
+ function inventoryFilter(mode){
+  $('fleStockSearch').value='';
+  document.querySelectorAll('.fle-stock-filters select').forEach(el=>{el.value='all'});
+  $('fleStockFilter').value=mode;
+  if(!open)$('fleStockTab').click();
+  else render();
+  const target=mode==='all'?$('fleDaily'):$('fleStockSearch').closest('.search-strip');
+  target.scrollIntoView({block:'start',behavior:'instant'});
+ }
+ function updateDay(){
+  if(!document.hidden&&currentDay!==inventory.day(new Date()))render();
+ }
+
  function changeView(next){
   open=next;
   document.body.classList.toggle('fle-stock-mode',open);
@@ -38,7 +93,7 @@
   const tracked=products.filter(known).length,alarms=products.filter(low).length;
   const unknown=products.length-tracked;
   const ordered=products.filter(p=>p.status==='active'&&Number(p.qty)>0);
-  $('fleStockTracked').textContent=tracked+' / '+products.length;
+  const now=new Date(),daily=showInventory(products,now);
   $('fleStockLow').textContent=String(alarms);
   $('fleStockUnknown').textContent=String(unknown);
   $('fleStockOrders').textContent=String(ordered.length);
@@ -77,12 +132,15 @@
   $('fleStockReset').hidden=!filtering;
   const items=products.filter(p=>(category==='all'||category===p.category)&&(status==='all'||status===p.status))
     .filter(p=>!q||window.FreshDeskRayon.searchText(p.name+' '+p.category+' '+p.note).includes(q))
-    .filter(p=>filter==='low'?low(p):filter==='unknown'?!known(p):filter==='ordered'?p.status==='active'&&p.qty>0:true)
+    .filter(p=>filter==='pending'?daily.pending.has(p.id):filter==='checked'?daily.checked.has(p.id):filter==='low'?low(p):filter==='unknown'?!known(p):filter==='ordered'?p.status==='active'&&p.qty>0:true)
     .filter(p=>shelfMatch(p,shelf))
     .sort((a,b)=>a.category.localeCompare(b.category,'fr')||a.name.localeCompare(b.name,'fr'));
   $('fleStockCount').textContent=items.length+' produit'+(items.length>1?'s':'')+(filtering?' sur '+products.length:'');
   $('fleStockRows').innerHTML=items.map(p=>{
    const isKnown=known(p),isLow=low(p);
+   const countNow=filter==='pending'||!isKnown;
+   const action=countNow?'Compter':'Ajuster';
+   const info=countInfo(p,now);
    const remaining=isKnown?esc(p.stock)+' '+esc(p.unit):'À compter';
    const after=isKnown&&p.qty>0&&p.status==='active'?'Après réception : '+esc(Number(p.stock)+Number(p.qty))+' '+esc(p.unit):'';
    const badge=isLow?'<span class="fle-stock-alert">'+(p.shelfFill===0&&Number(p.stock)===0?'Rayon et réserve vides':Number(p.stock)===0?'Réserve vide':'Réserve basse')+'</span>':
@@ -101,21 +159,24 @@
      :'<span class="fle-shelf-readonly">Rayon · '+esc(shelfLabel(p))+'</span>';
    return `<article class="fle-stock-item${isLow?' is-low':''}">
     <button type="button" class="fle-stock-product-link" data-insights-open="${esc(p.id)}">
-     ${window.FreshUI.art(p)}<span>${esc(p.name)}<small>${esc(p.category)} · ${esc(p.unit)}${p.status==='paused'?' · <em>En pause</em>':''}${p.stockMin>0?' · Seuil '+esc(p.stockMin):''}</small></span>
+     ${window.FreshUI.art(p)}<span>${esc(p.name)}<small>${esc(p.category)} · ${esc(p.unit)}${p.status==='paused'?' · <em>En pause</em>':''}${p.stockMin>0?' · Seuil '+esc(p.stockMin):''}</small><small class="stock-when${daily.checked.has(p.id)?' counted':''}">${esc(info)}</small></span>
     </button>
     <div class="fle-stock-amount"><strong><span class="sr-only">Réserve </span>${remaining}</strong>${badge}${after?'<small>'+after+'</small>':''}</div>
     <div class="fle-shelf-quick ${shelfClass}">${shelfUI}</div>
-    <button type="button" class="fle-stock-adjust" data-stock-edit="${esc(p.id)}" aria-label="${isKnown?'Ajuster':'Compter'} · ${esc(p.name)}">${window.FreshUI.icon(canSet?'edit':'lock')}${isKnown?'Ajuster':'Compter'}</button>
+    <button type="button" class="fle-stock-adjust" data-stock-edit="${esc(p.id)}" aria-label="${action} · ${esc(p.name)}">${window.FreshUI.icon(canSet?countNow?'check':'edit':'lock')}${action}</button>
    </article>`;
-  }).join('')||'<div class="fle-stock-empty">Aucun produit avec ces filtres.</div>';
+  }).join('')||'<div class="fle-stock-empty">'+(daily.complete&&filter==='pending'?'Tous les produits actifs ont été comptés aujourd’hui.':'Aucun produit avec ces filtres.')+'</div>';
  }
- function edit(id){
+ function edit(id,forCount=false){
   if(!needAdmin())return;
   const p=byId(id);if(!p)return;
-  currentId=id;
+  currentId=id;editBaseline=baseline(p);
+  $('fleStockError').textContent='';
   $('fleStockDialogTitle').textContent=p.name;
   $('fleStockDialogIntro').textContent=known(p)?'En stock : '+p.stock+' '+p.unit:'Aucun inventaire enregistré pour ce produit.';
-  $('fleStockType').value=known(p)?'add':'set';
+  $('fleStockWhen').textContent=countInfo(p,new Date());
+  for(const opt of $('fleStockType').options)opt.disabled=!known(p)&&opt.value!=='count';
+  $('fleStockType').value=!known(p)||forCount?'count':'add';
   $('fleStockMin').value=p.stockMin||0;
   $('fleStockNote').value='';
   updateType();
@@ -128,16 +189,22 @@
  function updateType(){
   const p=byId(currentId);if(!p)return;
   const type=$('fleStockType').value;
-  $('fleStockQtyLabel').textContent=type==='set'?'Stock réellement compté':type==='add'?'Quantité entrée':'Quantité sortie';
-  $('fleStockQty').value=type==='set'?(known(p)?p.stock:0):1;
+  $('fleStockQtyLabel').textContent=type==='count'?'Quantité comptée':type==='set'?'Stock corrigé':type==='add'?'Quantité entrée':'Quantité sortie';
+  $('fleStockSubmit').textContent=type==='count'?'Confirmer le comptage':'Enregistrer le stock';
+  $('fleCountNote').hidden=type!=='count';
+  $('fleStockError').textContent='';
+  $('fleStockQty').value=type==='count'||type==='set'?(known(p)?p.stock:''):1;
   $('fleStockQty').focus();
  }
  function submit(e){
   e.preventDefault();
   if(!currentId||!needAdmin())return;
+  if(editBaseline!==baseline(byId(currentId))){
+   $('fleStockError').textContent='Ce produit a changé depuis l’ouverture. Ferme cette fiche et vérifie les nouvelles valeurs.';return;
+  }
   const type=$('fleStockType').value,value=Number($('fleStockQty').value),
         minimum=Number($('fleStockMin').value),note=$('fleStockNote').value.trim();
-  if(!Number.isSafeInteger(value)||value<0||value>1000000||
+  if(!$('fleStockQty').value.trim()||!Number.isSafeInteger(value)||value<0||value>1000000||
      !Number.isSafeInteger(minimum)||minimum<0||minimum>1000000){
    $('fleStockError').textContent='Indique des nombres entiers valides.';return;
   }
@@ -171,15 +238,28 @@
   sidebar.insertAdjacentHTML('afterend','<button type="button" data-stock-open id="fleStockSidebar">▤ &nbsp; Stock du magasin</button>');
   tabs.insertAdjacentHTML('afterend','<button type="button" data-stock-open id="fleStockTab">▤ Stock</button>');
   mobile.insertAdjacentHTML('afterend','<button type="button" data-stock-open id="fleStockMobile" aria-label="Consulter les stocks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7 12 3l9 4v10l-9 4-9-4V7Z"/><path d="m3 7 9 4 9-4M12 11v10"/></svg><span>Stock</span></button>');
+  workspace.querySelector('.page-hero').insertAdjacentHTML('afterend',
+   '<button id="fleOrderCheck" type="button" aria-controls="fleStockPanel" hidden></button>');
   const panel=document.createElement('section');panel.id='fleStockPanel';panel.className='fle-stock-panel';
   panel.setAttribute('aria-label','Gestion du stock du magasin');
   panel.innerHTML=`
    <header class="page-hero">
-    <div><small class="kicker">Inventaire</small><h1>Stock</h1><p><strong id="fleStockTracked">0</strong> références comptées</p></div><div class="illustration" aria-hidden="true"></div>
+    <div><small class="kicker">Inventaire du jour</small><h1>Stock</h1><p><strong id="fleStockTracked">0</strong> produits actifs comptés</p>
+     <progress id="fleDailyBar" max="1" value="0" aria-label="Produits actifs comptés aujourd’hui"></progress>
+    </div><div class="illustration" aria-hidden="true"></div>
    </header>
+   <section id="fleDaily" aria-label="Suivi de l’inventaire">
+    <div class="daily-log" role="status">
+     <span id="fleLastCompleteTitle">Dernier inventaire complet</span>
+     <strong id="fleLastComplete"></strong>
+     <span id="fleLatestCount" hidden></span>
+     <span id="fleInventorySync" hidden></span>
+    </div>
+    <button id="flePendingToggle" type="button" aria-controls="fleStockRows"></button>
+   </section>
    <div class="fle-stock-stats" role="group" aria-label="Filtrer le stock">
     <button data-inventory="low"><strong id="fleStockLow">0</strong>À surveiller</button>
-    <button data-inventory="unknown"><strong id="fleStockUnknown">0</strong>À compter</button>
+    <button data-inventory="unknown"><strong id="fleStockUnknown">0</strong>Sans quantité</button>
     <button data-inventory="ordered"><strong id="fleStockOrders">0</strong>À recevoir</button>
    </div>
    <button id="fleStockReceive" type="button" class="fle-stock-receive" data-icon="stock">Réceptionner la commande</button>
@@ -194,7 +274,7 @@
      <select id="fleStockStatusFilter"><option value="all">Tous</option><option value="active">Actifs</option><option value="paused">En pause</option></select>
     </label>
     <label class="fle-stock-field">Stock
-     <select id="fleStockFilter"><option value="all">Tous</option><option value="low">À surveiller</option><option value="unknown" title="À inventorier">À compter</option><option value="ordered">À recevoir</option></select>
+     <select id="fleStockFilter"><option value="all">Tous</option><option value="low">À surveiller</option><option value="pending">À vérifier</option><option value="checked">Comptés du jour</option><option value="unknown" title="À inventorier">Sans quantité</option><option value="ordered">À recevoir</option></select>
     </label>
     <label class="fle-stock-field">Remplissage
      <select id="fleStockShelfFilter"><option value="all">Tous</option><option value="empty">Vide · 0 %</option><option value="low">&lt; 50 %</option><option value="mid">50 à 99 %</option><option value="full">Plein</option><option value="unset">Inconnu</option></select>
@@ -208,13 +288,14 @@
   workspace.parentNode.insertBefore(panel,document.querySelector('.tabs'));
   const dialog=document.createElement('dialog');dialog.className='fle-stock-dialog';dialog.id='fleStockDialog';dialog.setAttribute('aria-labelledby','fleStockDialogTitle');
   dialog.innerHTML='<form id="fleStockForm"><header><span>Stock en réserve</span><button type="button" class="fle-stock-close" data-icon="close" aria-label="Fermer"></button></header>'+
-   '<h2 id="fleStockDialogTitle">Produit</h2><p id="fleStockDialogIntro"></p>'+
-   '<label>Action<select id="fleStockType"><option value="set">Inventaire / correction</option><option value="add">Entrée en stock (+)</option><option value="remove">Sortie du stock (−)</option><option value="waste">Perte / casse (−)</option></select></label>'+
+   '<h2 id="fleStockDialogTitle">Produit</h2><p id="fleStockDialogIntro"></p><p id="fleStockWhen"></p>'+
+   '<label>Action<select id="fleStockType"><option value="count">Inventaire · comptage physique</option><option value="set">Correction sans comptage</option><option value="add">Entrée en stock (+)</option><option value="remove">Sortie du stock (−)</option><option value="waste">Perte / casse (−)</option></select></label>'+
    '<label><span id="fleStockQtyLabel">Quantité</span><input id="fleStockQty" type="number" min="0" max="1000000" step="1" required inputmode="numeric"></label>'+
    '<label>Seuil d’alerte (0 = désactivé)<input id="fleStockMin" type="number" min="0" max="1000000" step="1" required inputmode="numeric"></label>'+
    '<label>Motif / remarque (facultatif)<input id="fleStockNote" type="text" maxlength="140" placeholder="Ex. Inventaire du matin"></label>'+
    '<p id="fleStockError" class="fle-stock-error" role="alert"></p>'+
-   '<button type="submit" class="fle-stock-submit">Enregistrer le stock</button>'+
+   '<p id="fleCountNote" hidden>Confirme après avoir compté la réserve, même si la quantité est inchangée.</p>'+
+   '<button type="submit" id="fleStockSubmit" class="fle-stock-submit">Enregistrer le stock</button>'+
    '<section class="fle-stock-movements"><strong>Derniers mouvements</strong><ul id="fleStockMovementHistory"></ul></section></form>';
   document.body.appendChild(dialog);
   document.querySelectorAll('[data-stock-open]').forEach(btn=>btn.addEventListener('click',()=>changeView(true)));
@@ -225,6 +306,15 @@
    control.value=control.value===button.dataset.inventory?'all':button.dataset.inventory;
    render();
   });
+  $('flePendingToggle').onclick=()=>inventoryFilter($('flePendingToggle').getAttribute('aria-pressed')==='true'?'all':$('fleDaily').classList.contains('is-done')?'checked':'pending');
+  $('fleOrderCheck').onclick=()=>inventoryFilter($('fleDaily').classList.contains('is-done')?'checked':'pending');
+  document.addEventListener('visibilitychange',updateDay);
+  const refreshInventory=()=>showInventory(state.products,new Date());
+  window.addEventListener('online',refreshInventory);
+  window.addEventListener('offline',refreshInventory);
+  new MutationObserver(refreshInventory).observe($('syncDot'),{attributes:true,attributeFilter:['class']});
+  window.addEventListener('pageshow',updateDay);
+  setInterval(updateDay,30000);
   $('fleStockSearch').addEventListener('input',render);
   const filters=panel.querySelectorAll('.fle-stock-filters select');
   filters.forEach(control=>control.addEventListener('change',render));
@@ -237,7 +327,7 @@
   $('fleStockRows').addEventListener('click',e=>{
    const insights=e.target.closest('[data-insights-open]');
    if(insights){window.dispatchEvent(new CustomEvent('fle:insights-open',{detail:{id:insights.dataset.insightsOpen}}));return}
-   const b=e.target.closest('[data-stock-edit]');if(b)edit(b.dataset.stockEdit);
+   const b=e.target.closest('[data-stock-edit]');if(b)edit(b.dataset.stockEdit,$('fleStockFilter').value==='pending');
   });
   $('fleStockRows').addEventListener('change',e=>{
    const select=e.target.closest('select[data-shelf-set]');

@@ -8,9 +8,9 @@
 <link rel="preload" href="assets/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="freshdesk-v5.css?v=6.0.0">
 <link rel="stylesheet" href="freshdesk-mobile.css?v=6.0.0" media="print">
-<link rel="stylesheet" href="freshdesk-stock.css?v=3.0.0">
+<link rel="stylesheet" href="freshdesk-stock.css?v=3.3.0">
 <link rel="stylesheet" href="freshdesk-insights.css?v=3.0.0">
-<link rel="stylesheet" href="freshdesk-rayon.css?v=3.2.0">
+<link rel="stylesheet" href="freshdesk-rayon.css?v=3.3.0">
 <link rel="stylesheet" href="freshdesk-polish.css?v=3.0.1">
 <script>try{document.documentElement.dataset.fleTheme=localStorage.getItem('freshdesk.theme.v5')||'light'}catch{}</script>
 </head><body>
@@ -120,12 +120,12 @@
  <a href="/hub/" data-icon="home">Retour au portail du magasin</a></div></dialog>
 <dialog id="fleInstallDialog" aria-labelledby="fleInstallTitle"><h2 id="fleInstallTitle">Installer FreshDesk sur ton téléphone</h2><p id="fleInstallInstructions">Sur iPhone : ouvre le menu Partager de Safari puis « Sur l’écran d’accueil ». Sur Android : ouvre le menu du navigateur, puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</p><button type="button" id="fleInstallClose">Compris</button></dialog>
 <input type="file" accept=".json,application/json" id="importFile" hidden><div id="toast" class="toast hidden" role="status"></div><section id="printSheet" class="print-sheet" aria-label="Bon de commande"></section>
-<script src="config.js"></script><script src="freshdesk-ui.js?v=3.0.0" defer></script><script src="freshdesk-analytics-core.js?v=1.0.1" defer></script><script src="freshdesk-rayon-core.js?v=3.1.0" defer></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" defer></script>
+<script src="config.js"></script><script src="freshdesk-ui.js?v=3.0.0" defer></script><script src="freshdesk-inventory.js?v=3.3.0" defer></script><script src="freshdesk-analytics-core.js?v=1.0.1" defer></script><script src="freshdesk-rayon-core.js?v=3.1.0" defer></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.8/dist/umd/supabase.min.js" defer></script>
 <script defer>
 document.addEventListener('DOMContentLoaded',()=>{'use strict';
 const $=id=>document.getElementById(id),SEASONS=['Printemps','Été','Automne','Hiver'];
 const SOURCE=[['Myrtille','Fruit'],['Pommes Canada','Fruit'],['Pastèque','Fruit'],['Kaki','Fruit'],['Melon','Fruit'],['Nectarine','Fruit'],['Pêche','Fruit'],['Raisin noir','Fruit'],['Raisin Chasselas','Fruit'],['Raisin BQT','Fruit'],['Framboises','Fruit'],['Abricot vrac / BQT','Fruit'],['TMT cerise mix','Légume'],['PDT Rouge','Légume'],['TMT cot','Légume'],['PDT 2kg CQLP','Légume']];
-const seeded=()=>SOURCE.map(([name,category],i)=>({id:`source-${i+1}`,name,category,seasons:[],qty:0,unit:'Colis',status:'active',note:'',stock:null,stockMin:0,stockUpdatedAt:null,stockEvents:[],shelfFill:null,shelfUpdatedAt:null,analytics:{events:[],months:[],lots:[],sentQty:0,lastSentAt:null}}));
+const seeded=()=>SOURCE.map(([name,category],i)=>({id:`source-${i+1}`,name,category,seasons:[],qty:0,unit:'Colis',status:'active',note:'',stock:null,stockMin:0,stockUpdatedAt:null,countedAt:null,inventoryCompletedAt:null,stockEvents:[],shelfFill:null,shelfUpdatedAt:null,analytics:{events:[],months:[],lots:[],sentQty:0,lastSentAt:null}}));
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const validStockNumber=v=>Number.isSafeInteger(Number(v))&&Number(v)>=0&&Number(v)<=1000000;
 const stockValue=v=>v===null||v===undefined||v===''||!validStockNumber(v)?null:Number(v);
@@ -135,7 +135,7 @@ const shelfFilterMatch=(p,key)=>key==='all'||(key==='unset'&&p.shelfFill===null)
  (key==='empty'&&p.shelfFill===0)||(key==='low'&&p.shelfFill===25)||
  (key==='mid'&&p.shelfFill===75)||(key==='full'&&p.shelfFill===100);
 const stockEvents=v=>Array.isArray(v)?v.slice(-30).filter(e=>e&&typeof e==='object').map(e=>({
- at:String(e.at||'').slice(0,36),kind:String(e.kind||'inventaire').slice(0,40),
+ at:String(e.at||'').slice(0,36),kind:String(e.kind||'Mouvement').slice(0,40),
  delta:Number.isSafeInteger(Number(e.delta))?Number(e.delta):0,
  before:stockValue(e.before),after:stockValue(e.after),
  note:String(e.note||'').slice(0,140)
@@ -148,6 +148,7 @@ const sanitize=a=>a.filter(p=>p&&typeof p.name==='string').slice(0,3000).map((p,
  status:p.status==='paused'?'paused':'active',note:String(p.note||'').slice(0,500),
  stock:stockValue(p.stock),stockMin:validStockNumber(p.stockMin)?Number(p.stockMin):0,
  stockUpdatedAt:typeof p.stockUpdatedAt==='string'?p.stockUpdatedAt.slice(0,36):null,
+ ...window.FreshDeskInventory.read(p),
  stockEvents:stockEvents(p.stockEvents),shelfPlacement:window.FreshDeskRayon.normalize(p.shelfPlacement),secondPlacement:window.FreshDeskRayon.secondValue(p.secondPlacement,p.shelfPlacement),rayonLayout:window.FreshDeskRayon.layoutValue(p.rayonLayout),rayonFridgeFace:window.FreshDeskRayon.faceValue(p.rayonFridgeFace),shelfDlc:window.FreshDeskRayon.dlcValue(p.shelfDlc),shelfFill:shelfValue(p.shelfFill),shelfUpdatedAt:typeof p.shelfUpdatedAt==='string'?p.shelfUpdatedAt.slice(0,36):null,analytics:window.FreshDeskAnalytics.normalize(p)
 }));
 const getLayout=()=>{try{return localStorage.getItem('freshdesk-layout')}catch{return null}};
@@ -316,17 +317,17 @@ workspace.addEventListener('change',e=>{
 });
 
 $('productForm').onsubmit=e=>{e.preventDefault();if(!canEdit())return;const f=e.currentTarget,p={id:editing||`custom-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name:f.elements.name.value.trim(),category:f.elements.category.value,seasons:[...f.querySelectorAll('[name="seasons"]:checked')].map(c=>c.value),qty:Math.max(0,Math.floor(Number(f.elements.qty.value)||0)),unit:f.elements.unit.value,status:f.elements.status.value,note:f.elements.note.value.trim()};if(!p.name)return;if(editing){const i=products.findIndex(x=>x.id===editing);if(i>=0){
- const old=products[i];p.stock=old.stock;p.stockMin=old.stockMin;p.stockUpdatedAt=old.stockUpdatedAt;p.stockEvents=old.stockEvents;p.analytics=old.analytics;p.shelfFill=old.shelfFill;p.shelfUpdatedAt=old.shelfUpdatedAt;p.shelfPlacement=old.shelfPlacement||null;p.secondPlacement=old.secondPlacement||null;p.rayonLayout=old.rayonLayout||{};p.rayonFridgeFace=old.rayonFridgeFace||null;p.shelfDlc=old.shelfDlc||[];
+ const old=products[i];p.stock=old.stock;p.stockMin=old.stockMin;p.stockUpdatedAt=old.stockUpdatedAt;p.stockEvents=old.stockEvents;Object.assign(p,window.FreshDeskInventory.read(old));p.analytics=old.analytics;p.shelfFill=old.shelfFill;p.shelfUpdatedAt=old.shelfUpdatedAt;p.shelfPlacement=old.shelfPlacement||null;p.secondPlacement=old.secondPlacement||null;p.rayonLayout=old.rayonLayout||{};p.rayonFridgeFace=old.rayonFridgeFace||null;p.shelfDlc=old.shelfDlc||[];
  if(old.analytics?.sentQty>0&&(old.unit!==p.unit||old.qty!==p.qty)){notice('Commande marquée envoyée : annule ce marquage ou réceptionne avant de changer les quantités.');return}
  if(old.unit!==p.unit){
   if(!confirm('Tu modifies l’unité de '+p.name+' ('+old.unit+' → '+p.unit+').\nLe stock devra être réinventorié et la quantité de commande sera remise à zéro. Continuer ?'))return;
   const at=new Date().toISOString();
-  p.qty=0;p.stock=null;p.stockMin=0;p.stockUpdatedAt=at;
+  p.qty=0;p.stock=null;p.stockMin=0;p.stockUpdatedAt=at;p.countedAt=null;
   p.stockEvents=stockEvents([...(old.stockEvents||[]),{at,kind:'Changement unité',delta:0,before:old.stock,after:null,note:old.unit+' → '+p.unit}]);
   p.analytics={...p.analytics,lots:[],sentQty:0,lastSentAt:null};
  }
  products[i]=p;
-}}else{p.stock=null;p.stockMin=0;p.stockUpdatedAt=null;p.stockEvents=[];p.shelfPlacement=null;p.secondPlacement=null;p.rayonLayout=window.FreshDeskRayon.layout(products);p.rayonFridgeFace=window.FreshDeskRayon.fridgeFace(products);p.shelfDlc=[];p.shelfFill=null;p.shelfUpdatedAt=null;p.analytics={events:[],months:[],lots:[],sentQty:0,lastSentAt:null};products.push(p)};closeEdit();changed();notice('Produit enregistré')};
+}}else{p.stock=null;p.stockMin=0;p.stockUpdatedAt=null;p.countedAt=null;p.inventoryCompletedAt=null;p.stockEvents=[];p.shelfPlacement=null;p.secondPlacement=null;p.rayonLayout=window.FreshDeskRayon.layout(products);p.rayonFridgeFace=window.FreshDeskRayon.fridgeFace(products);p.shelfDlc=[];p.shelfFill=null;p.shelfUpdatedAt=null;p.analytics={events:[],months:[],lots:[],sentQty:0,lastSentAt:null};products.push(p)};closeEdit();changed();notice('Produit enregistré')};
 $('delete').onclick=()=>{if(!canEdit()||!editing||!confirm('Supprimer définitivement le produit et son historique de stock ?'))return;products=products.filter(p=>p.id!==editing);closeEdit();changed();notice('Produit supprimé')};$('add').onclick=()=>openEdit();$('closeEdit').onclick=closeEdit;$('editOverlay').onclick=e=>{if(e.target===$('editOverlay'))closeEdit()};
 $('adminBtn').onclick=()=>{if(admin){if(dirty||saving||conflict){notice('Attends la sauvegarde ou exporte tes données');return}admin=false;pin='';render();notice('Consultation activée')}else $('codeOverlay').classList.remove('hidden')};$('closeCode').onclick=()=>$('codeOverlay').classList.add('hidden');$('codeOverlay').onclick=e=>{if(e.target===$('codeOverlay'))$('codeOverlay').classList.add('hidden')};$('codeForm').onsubmit=async e=>{e.preventDefault();if(!server){notice('Configure Supabase dans config.js');return}pin=$('codeInput').value;$('unlock').disabled=true;$('codeError').classList.add('hidden');try{await request('check');admin=true;$('codeInput').value='';$('codeOverlay').classList.add('hidden');render();notice('Gestion activée')}catch(err){pin='';$('codeError').textContent='Code incorrect ou accès Supabase indisponible : '+err.message;$('codeError').classList.remove('hidden')}finally{$('unlock').disabled=false}};
 for(const id of ['topPrint','mainPrint'])$(id).onclick=printNow;
@@ -339,6 +340,7 @@ $('reset').onclick=()=>{if(!canEdit())return;if(products.some(p=>p.analytics?.se
    if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'stock')){
     p.stock=previous.stock;p.stockMin=previous.stockMin;
     p.stockUpdatedAt=previous.stockUpdatedAt;p.stockEvents=previous.stockEvents;p.analytics=previous.analytics;
+    Object.assign(p,window.FreshDeskInventory.read(previous));if(previous.unit!==p.unit)p.countedAt=null;
    }
    if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'analytics'))p.analytics=previous.analytics;
    if(previous&&original&&!Object.prototype.hasOwnProperty.call(original,'shelfPlacement'))p.shelfPlacement=previous.shelfPlacement||null;
@@ -360,8 +362,8 @@ async function start(){render();const conf=window.FRESHDESK_CONFIG||{};if(!/^htt
 // Stock V1: physical inventory and orders share the versioned catalogue save.
 // Printing never changes stock. Only an explicit confirmed receipt does.
 function stockMessage(ok,message){if(!server)message=message.replace(/ (Sauvegarde|Synchronisation) en cours[.…]?$/,'');notice(message);window.dispatchEvent(new CustomEvent('fle:stock-feedback',{detail:{ok,message}}))}
-function stockLog(p,kind,before,after,note){
- const at=new Date().toISOString();p.stockUpdatedAt=at;
+function stockLog(p,kind,before,after,note,at=new Date().toISOString()){
+ p.stockUpdatedAt=at;
  p.stockEvents=stockEvents([...(p.stockEvents||[]),{at,kind,delta:after-(before??0),before,after,note:String(note||'').slice(0,140)}]);
 }
 // "Marquer envoyée" records a snapshot for historical order statistics.
@@ -419,19 +421,32 @@ window.addEventListener('fle:stock-commit',e=>{
  const p=products.find(p=>p.id===d.id);if(!p){stockMessage(false,'Produit introuvable. Actualise le catalogue.');return}
  const qty=Number(d.value),min=d.minimum===undefined?p.stockMin:Number(d.minimum),before=p.stock;let after=before;
  if(!validStockNumber(min)||!validStockNumber(qty)){stockMessage(false,'Utilise des quantités entières positives.');return}
- if(d.type==='set')after=qty;
+ const count=d.type==='count';
+ if(count||d.type==='set'){
+  if(!count&&before===null){stockMessage(false,'Compte d’abord le stock initial.');return}
+  if(d.value==null||String(d.value).trim()===''){stockMessage(false,'Saisis une quantité.');return}
+  after=qty;
+ }
  else if(d.type==='add'||d.type==='remove'||d.type==='waste'){
   if(before===null){stockMessage(false,'Fais d’abord un inventaire du stock initial.');return}
   if(qty<=0){stockMessage(false,'Indique une quantité supérieure à zéro.');return}
   after=before+(d.type==='add'?qty:-qty);
   if(!validStockNumber(after)){stockMessage(false,'Stock insuffisant ou quantité trop élevée.');return}
  }else{stockMessage(false,'Opération inconnue.');return}
- if(after===before&&min===p.stockMin){stockMessage(false,'Aucun changement à enregistrer.');return}
- if(after!==before){
-  window.FreshDeskAnalytics.addEvent(p,{type:d.type==='set'?(before===null?'inventory':'adjust'):d.type==='add'?'entry':d.type==='waste'?'waste':'exit',qty:d.type==='set'?Math.abs(after-(before??0)):qty,before,after,note:d.note});
-  stockLog(p,d.type==='set'?'Inventaire':d.type==='add'?'Entrée +'+qty:d.type==='waste'?'Perte -'+qty:'Sortie -'+qty,before,after,d.note);
+ if(!count&&after===before&&min===p.stockMin){stockMessage(false,'Aucun changement à enregistrer.');return}
+ const at=new Date().toISOString();
+ if(count||after!==before){
+  const type=count?'inventory':d.type==='set'?'adjust':d.type==='add'?'entry':d.type==='waste'?'waste':'exit';
+  const kind=count?'Comptage':d.type==='set'?'Correction':d.type==='add'?'Entrée +'+qty:d.type==='waste'?'Perte -'+qty:'Sortie -'+qty;
+  // A zero-delta confirmation belongs to the count log, not the movement ledger.
+  if(before!==after)window.FreshDeskAnalytics.addEvent(p,{type,at,qty:count||d.type==='set'?Math.abs(after-(before??0)):qty,before,after,note:d.note});
+  p.stock=after;
+  if(count)window.FreshDeskInventory.record(products,p,at);
+  stockLog(p,kind,before,after,d.note,at);
  }
- p.stock=after;p.stockMin=min;changed();stockMessage(true,'Stock modifié : '+p.name+' · '+after+' '+p.unit+'. Synchronisation en cours.');
+ p.stockMin=min;
+ changed();
+ stockMessage(true,(count?'Comptage confirmé · ':'Stock modifié · ')+p.name+' · '+after+' '+p.unit+'. Synchronisation en cours.');
 });
 
 // Rayon: placement and reserve-to-shelf movement use the same guarded save.
@@ -492,11 +507,14 @@ window.addEventListener('fle:restore-request',event=>{const snapshot=event.detai
   products=sanitize(snapshot).map(p=>{
    const old=previous.get(p.id),original=raw.get(p.id);
    if(!old)return p;
+   Object.assign(p,window.FreshDeskInventory.read(old));
+   if(p.unit!==old.unit)p.countedAt=null;
    if(original&&!Object.prototype.hasOwnProperty.call(original,'stock')){
     p.stock=old.stock;p.stockMin=old.stockMin;
     p.stockUpdatedAt=old.stockUpdatedAt;p.stockEvents=old.stockEvents;p.analytics=old.analytics;
    }else{
     const desired=p.stock;
+    if(desired!==old.stock)p.countedAt=null;
     p.stockEvents=old.stockEvents;p.analytics=old.analytics;
     if(desired!==old.stock&&desired!==null){
      window.FreshDeskAnalytics.addEvent(p,{type:'adjust',qty:Math.abs(desired-(old.stock??0)),before:old.stock,after:desired,note:'Restauration historique'});
@@ -516,4 +534,4 @@ window.addEventListener('fle:restore-request',event=>{const snapshot=event.detai
  }});
 start();
 });
-</script><script src="freshdesk-v5.js?v=5.0.0" defer></script><script src="freshdesk-mobile.js?v=3.0.0" defer></script><script src="freshdesk-history.js?v=3.0.0" defer></script><script src="freshdesk-stock.js?v=3.0.0" defer></script><script src="freshdesk-insights.js?v=3.0.0" defer></script><script src="freshdesk-rayon.js?v=3.2.0" defer></script></body></html>
+</script><script src="freshdesk-v5.js?v=5.0.0" defer></script><script src="freshdesk-mobile.js?v=3.0.0" defer></script><script src="freshdesk-history.js?v=3.3.0" defer></script><script src="freshdesk-stock.js?v=3.3.0" defer></script><script src="freshdesk-insights.js?v=3.0.0" defer></script><script src="freshdesk-rayon.js?v=3.3.0" defer></script></body></html>

@@ -83,6 +83,46 @@ try{
   assert.equal(await rows.count(),1);
   assert.match(await rows.innerText(),/Courgette/);
   await check('filtered stock');
+  // Ignore catalogue filters and paused products, and accept a verified zero.
+  assert.equal(await page.locator('#fleStockTracked').innerText(),'0 / 2');
+  await page.locator('#flePendingToggle').click();
+  assert.equal(await rows.count(),2);
+  assert.equal(await page.locator('#fleStockFilter').inputValue(),'pending');
+  await page.locator('[data-stock-edit="sample-1"]').click();
+  assert.equal(await page.locator('#fleStockType').inputValue(),'count');
+  assert.equal(await page.locator('#fleStockQty').inputValue(),'0');
+  await page.locator('#fleStockSubmit').click();
+  assert.equal(await rows.count(),1);
+  assert.match(await rows.innerText(),/Courgette/);
+  assert.equal(await page.locator('#fleStockTracked').innerText(),'1 / 2');
+  assert.match(await page.locator('#fleLastComplete').innerText(),/Aucun/);
+  await page.locator(nav+' [data-view=order]').click();
+  assert.match(await page.locator('#fleOrderCheck').innerText(),/Inventaire du jour · 1 à vérifier/);
+  await page.locator('#fleOrderCheck').click();
+  assert.equal(await rows.count(),1);
+  await page.locator('[data-stock-edit="sample-3"]').click();
+  assert.equal(await page.locator('#fleStockQty').inputValue(),'5');
+  await page.locator('#fleStockSubmit').click();
+  assert.equal(await rows.count(),0);
+  assert.match(await page.locator('#fleLastComplete').innerText(),/Aujourd’hui à \d\d:\d\d/);
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.locator(nav+' [data-stock-open]').click();
+  assert.equal(await page.locator('#fleStockTracked').innerText(),'2 / 2');
+  assert.equal(await page.locator('.stock-when.counted').count(),2);
+  assert.match(await page.locator('#fleLastComplete').innerText(),/Aujourd’hui/);
+  await check('inventory after reload');
+  // A shared update received while editing must not be overwritten with the old value.
+  await page.locator('[data-stock-edit="sample-3"]').click();
+  await page.locator('#fleStockType').selectOption('count');
+  await page.evaluate(()=>{
+   const products=JSON.parse(localStorage.getItem('freshdesk-products'));
+   products.find(p=>p.id==='sample-3').stock=9;
+   window.dispatchEvent(new CustomEvent('fle:state',{detail:{products,version:2,admin:true,server:true}}));
+  });
+  await page.locator('#fleStockSubmit').click();
+  assert.match(await page.locator('#fleStockError').innerText(),/produit a changé/);
+  await page.locator('#fleStockDialog .fle-stock-close').click();
+  await page.reload({waitUntil:'domcontentloaded'});
   await page.locator(nav+' [data-rayon-open]').click();
   const whole=page.locator('.whole-rayon');
   await whole.waitFor({state:'visible'});
@@ -93,8 +133,21 @@ try{
   assert.ok(await whole.locator('.whole-cells').evaluateAll(rows=>rows.every(r=>r.scrollWidth<=r.clientWidth+1)));
   assert.ok(await whole.locator('.whole-tile').evaluateAll(tiles=>tiles.every(t=>t.clientHeight>=44&&t.scrollWidth<=t.clientWidth+1)));
   await check('all shelves');
+  const scene=page.locator('#rayonScene'),preview=page.locator('#rayonSceneRows');
+  assert.equal(await scene.getAttribute('data-zone'),'legumes');
+  assert.equal(await preview.locator('.scene-line').count(),3);
+  assert.equal(await page.locator('#rayonCompass [data-side="fruits"] [data-jump="fridge"]').count(),1);
+  const firstSlot=preview.locator('[data-scene-level="1"] [data-slot="1"]');
+  assert.ok(await firstSlot.locator('.produce').isVisible());
+  assert.match(await firstSlot.getAttribute('title'),/Courgette/);
+  assert.ok(await page.locator('#rayonShortcuts').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1));
+  await firstSlot.click();
+  assert.match(await whole.locator('.targeted').innerText(),/Courgette/);
+  assert.equal(await page.locator('#rayonDialog').isVisible(),false);
   await page.locator('[data-jump=fruits]').click();
   await page.waitForFunction(()=>document.querySelector('[data-jump=fruits]').hasAttribute('aria-current'));
+  assert.equal(await scene.getAttribute('data-zone'),'fruits');
+  assert.match(await firstSlot.getAttribute('title'),/Pêche bio/);
   assert.ok(await whole.locator('[data-overview-zone=fruits]').evaluate(s=>s.getBoundingClientRect().top>=document.querySelector('#rayonSticky').getBoundingClientRect().bottom-1));
   assert.equal(await whole.locator('.whole-shelf').count(),15);
   await page.locator('[data-jump=legumes]').click();
@@ -151,6 +204,8 @@ try{
   await whole.locator('[data-occurrence="1"]').click();
   await page.locator('#rayon-details-placement .locate').click();
   assert.equal(await whole.locator('.targeted').getAttribute('data-occurrence'),'2');
+  await preview.locator('[data-scene-level="4"] [data-slot="2"].scene-target').waitFor();
+  assert.equal(await preview.locator('.scene-line').count(),4);
   await page.locator('#rayonShowPlan').click();
   await page.locator('#rayonIsland .island-face-head').first().click();
   assert.equal(await page.locator('.elevation-shelf').count(),4);
@@ -227,12 +282,14 @@ try{
   await whole.locator('[data-overview-zone=fruits] [data-occurrence="2"]').click();
   await page.locator('#rayonPlaceVisually').click();
   await page.locator('[data-jump=libre]').click();
+  await page.locator('#rayonScene[data-zone=libre] [data-scene-level="1"] .possible').first().click();
+  assert.ok(await page.locator('#cancelPlacement').isVisible(),'A tap in the preview only guides the user');
   await whole.locator('[data-overview-zone=libre] .eligible').first().click();
   assert.equal(await whole.locator('[data-overview-zone=libre] .targeted').getAttribute('data-occurrence'),'2');
   assert.equal(await whole.locator('[data-overview-zone=legumes] [data-occurrence="1"]').count(),1);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).filter(p=>p.name==='Courgette'&&p.stock===5&&p.secondPlacement?.zone==='libre').length),1);
   await check('whole grid touch placement');
   await page.locator(nav+' [data-view=order]').click();await page.locator('#viewTitle').waitFor({state:'visible'});assert.equal(await page.locator('#viewTitle').textContent(),'Ma commande');await check('order');
-  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, all shelves, shortcuts, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
+  await context.close();console.log('PASS '+viewport.width+'px: catalogue layouts, sheet, order filters, stock, daily inventory, all shelves, live shelf map, shortcuts, island, two positions, shelf search, touch placement, shelf zoom, dark, fridge, order'+(mobile?', mobile menu':''));
  }
 }finally{await browser.close()}
