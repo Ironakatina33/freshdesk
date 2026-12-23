@@ -39,7 +39,10 @@
  // de navigation doivent rester utilisables, même sur les longues listes.
  function enter(panel,direction){
   if(limited.matches)return;
-  const x=mobile.matches?direction*20:0,y=mobile.matches?0:direction*14;
+  // Quand on restaure une liste, le déplacement ne peut pas dépasser
+  // la marge libre à droite (11 px sur les plus petits écrans).
+  const margin=mobile.matches?parseFloat(getComputedStyle($('mainContent')).paddingRight)||0:0;
+  const x=direction*Math.min(margin,16),y=mobile.matches?0:direction*14;
   const hero=panel.querySelector('.page-hero,.rayon-heading');
   reveal(hero,x,y,245);
   reveal(hero?.querySelector('.illustration'),x*.65,5,320);

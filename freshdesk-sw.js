@@ -1,5 +1,5 @@
 /* FreshDesk PWA V6 — cache only the static shell, never Supabase data. */
-const VERSION='freshdesk-portal-v3.6.0';
+const VERSION='freshdesk-portal-v3.6.1';
 const SHELL=[
  './',
  './index.html',
@@ -17,7 +17,7 @@ const SHELL=[
  './freshdesk-rayon.css?v=3.3.0',
  './freshdesk-polish.css?v=3.0.1',
  './freshdesk-navigation.css?v=3.6.0',
- './freshdesk-navigation.js?v=3.6.0',
+ './freshdesk-navigation.js?v=3.6.1',
  './freshdesk-ui.js?v=3.5.0',
  './freshdesk-orders.js?v=3.4.1',
  './freshdesk-deliveries.js?v=3.4.1',
