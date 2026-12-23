@@ -39,7 +39,7 @@
  // de navigation doivent rester utilisables, même sur les longues listes.
  function enter(panel,direction){
   if(limited.matches)return;
-  const x=mobile.matches?direction*12:0,y=mobile.matches?0:direction*9;
+  const x=mobile.matches?direction*20:0,y=mobile.matches?0:direction*14;
   const hero=panel.querySelector('.page-hero,.rayon-heading');
   reveal(hero,x,y,245);
   reveal(hero?.querySelector('.illustration'),x*.65,5,320);
@@ -142,7 +142,63 @@
   const delta=node.getBoundingClientRect().top-panel.querySelector('.search-strip').getBoundingClientRect().bottom-entry.offset;
   if(Math.abs(delta)>1)window.scrollBy({top:delta,behavior:'instant'});
  }
- function go(name,{top=false,historyStep=false}={}){
+ // Les raccourcis métier restent synchrones. Pour une sélection dans le
+ // menu, le navigateur peut fondre uniquement le contenu entre les barres.
+ let switching=null;
+ const root=document.documentElement;
+ function interrupt(){
+  const pending=switching;
+  if(!pending)return;
+  switching=null;
+  delete root.dataset.fleShift;
+  pending.transition.skipTransition();
+ }
+ function go(name,options={}){
+  interrupt();
+  showPage(name,options);
+ }
+ function selectPage(name){
+  // Une liste défilée peut changer de plusieurs milliers de pixels entre
+  // les vues. Garder alors ses coordonnées réelles et animer ses repères.
+  if(!current||name===current||limited.matches||!document.startViewTransition||
+     scrollY>0||positions.get(name)?.y>0||
+     document.hidden||document.querySelector('dialog[open],.overlay:not(.hidden)')){
+   go(name);return;
+  }
+  // Une deuxième destination doit toujours l'emporter sur la première,
+  // même si le navigateur n'a pas encore pris la première image.
+  if(switching){go(name);return}
+  const move={name};
+  switching=move;
+  root.dataset.fleShift=names.indexOf(name)>names.indexOf(current)?'next':'previous';
+  try{
+   move.transition=document.startViewTransition(()=>{
+    if(switching===move)showPage(name,{snapshot:true});
+   });
+  }catch{
+   switching=null;delete root.dataset.fleShift;
+   showPage(name);return;
+  }
+  move.transition.ready.catch(()=>{}); // Transition interrompue, onglet masqué.
+  const finish=()=>{
+   if(switching!==move)return;
+   switching=null;
+   delete root.dataset.fleShift;
+  };
+  move.transition.finished.then(finish,finish);
+ }
+ limited.addEventListener('change',()=>{
+  if(limited.matches&&switching){
+   const next=switching.name;
+   interrupt();
+   if(current!==next)showPage(next);
+  }
+ });
+ window.addEventListener('pagehide',interrupt);
+ window.addEventListener('pageswap',e=>{
+  if(limited.matches||document.querySelector('dialog[open],.overlay:not(.hidden)'))e.viewTransition?.skipTransition();
+ });
+ function showPage(name,{top=false,historyStep=false,snapshot=false}={}){
   if(!handlers.has(name))return;
   const old=current,again=name===old;
   stop();
@@ -167,14 +223,18 @@
   if(!historyStep&&fromHash()!==name){
    try{history.pushState(null,'','#'+page.hash)}catch{}
   }
-  if(!old)return;
+  if(!old){
+   reveal(panel.querySelector('.page-hero,.rayon-heading'),0,10,290);
+   reveal(panel.querySelector('.search-strip'),0,5,220,18);
+   return;
+  }
   const bar=document.activeElement?.closest('.side,.fle-mobile-nav');
   if(!document.querySelector('dialog[open],.overlay:not(.hidden)')){
    const focus=bar?.querySelector('[aria-current=page]')||$('mainContent');
    focus.focus({preventScroll:true});
   }
   $('navigationStatus').textContent=$('currentLocation').title;
-  enter(panel,Math.sign(names.indexOf(name)-names.indexOf(old)));
+  if(!snapshot)enter(panel,Math.sign(names.indexOf(name)-names.indexOf(old)));
  }
  window.FreshDeskNavigation=Object.freeze({register,go,detail});
 
@@ -269,10 +329,21 @@
  });
  function init(){
   if('scrollRestoration' in history)history.scrollRestoration='manual';
-  for(const b of views())b.addEventListener('click',()=>go(target(b)));
+  for(const b of views())b.addEventListener('click',event=>{
+   if(event.isTrusted&&b.closest('.side,.fle-mobile-nav'))selectPage(target(b));
+   else go(target(b));
+  });
+  // Un nouveau geste (recherche, ajustement, défilement) garde la priorité.
+  document.addEventListener('pointerdown',()=>{
+   if(switching&&switching.name===current)interrupt();
+  },{passive:true,capture:true});
+  window.addEventListener('wheel',()=>{
+   if(switching&&switching.name===current)interrupt();
+  },{passive:true});
   listenToSections();
   const back=()=>{
    const page=fromHash();
+   interrupt();
    if(page!==current)go(page,{historyStep:true});
   };
   window.addEventListener('popstate',back);

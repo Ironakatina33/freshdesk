@@ -24,6 +24,13 @@ try{
   await check('catalogue');
   if(mobile){await page.locator('#fleMobileMore').click();await page.locator('#fleMoreDialog[open]').waitFor();await page.locator('#fleMoreClose').click()}
   const nav=mobile?'.fle-mobile-nav':'.side';
+  // A native transition swaps DOM in its next frame. Assert selection
+  // immediately at the swap, without waiting for the animation to finish.
+  const navTo=async selector=>{
+   const button=page.locator(nav+' '+selector);
+   await button.click();
+   await page.locator(nav+' '+selector+'[aria-current=page]').waitFor({state:'visible'});
+  };
   if(mobile){
    const columns=await page.locator(nav).evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
    assert.equal(columns,5,'All five destinations share the full width');
@@ -52,7 +59,8 @@ try{
   await page.locator('#editOverlay').waitFor({state:'hidden'});
   assert.ok(await page.locator('#add').evaluate(el=>!el.closest('[inert]')));
   await page.locator('[data-qty=plus]').click();
-  await page.locator(mobile?'#cartShortcut':nav+' [data-view=order]').click();
+  if(mobile)await page.locator('#cartShortcut').click();
+  else await navTo('[data-view=order]');
   assert.equal(await page.locator('#search').inputValue(),'');
   assert.equal(await page.locator('#status').inputValue(),'all');
   assert.equal(await page.locator('[data-qty-input]').inputValue(),'1');
@@ -67,7 +75,7 @@ try{
   assert.equal(await page.locator('#status').inputValue(),'active');
   await page.locator('#resetResults').click();
   assert.equal(await page.locator('.list-line').count(),4);
-  await page.locator(nav+' [data-stock-open]').click();await page.locator('#fleStockPanel').waitFor({state:'visible'});await check('stock');
+  await navTo('[data-stock-open]');await page.locator('#fleStockPanel').waitFor({state:'visible'});await check('stock');
   const stockColumns=await page.locator('.fle-stock-filters').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
   assert.equal(stockColumns,mobile?2:4,'Filters must have room for the label');
   await page.locator('[data-inventory=low]').click();
@@ -105,7 +113,7 @@ try{
   assert.match(await rows.innerText(),/Courgette/);
   assert.equal(await page.locator('#fleStockTracked').innerText(),'1 / 2');
   assert.match(await page.locator('#fleLastComplete').innerText(),/Aucun/);
-  await page.locator(nav+' [data-view=order]').click();
+  await navTo('[data-view=order]');
   assert.match(await page.locator('#fleOrderCheck').innerText(),/Inventaire du jour · 1 à vérifier/);
   await page.locator('#fleOrderCheck').click();
   assert.equal(await rows.count(),1);
@@ -115,7 +123,7 @@ try{
   assert.equal(await rows.count(),0);
   assert.match(await page.locator('#fleLastComplete').innerText(),/Aujourd’hui à \d\d:\d\d/);
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.locator(nav+' [data-stock-open]').click();
+  await navTo('[data-stock-open]');
   assert.equal(await page.locator('#fleStockTracked').innerText(),'2 / 2');
   assert.equal(await page.locator('.stock-when.counted').count(),2);
   assert.match(await page.locator('#fleLastComplete').innerText(),/Aujourd’hui/);
@@ -132,7 +140,7 @@ try{
   assert.match(await page.locator('#fleStockError').innerText(),/produit a changé/);
   await page.locator('#fleStockDialog .fle-stock-close').click();
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.locator(nav+' [data-rayon-open]').click();
+  await navTo('[data-rayon-open]');
   const whole=page.locator('.whole-rayon');
   await whole.waitFor({state:'visible'});
   assert.equal(await whole.locator('.whole-shelf').count(),15);
@@ -208,7 +216,7 @@ try{
   assert.match(await page.locator('#rayonFocusInfo').innerText(),/1 réf\./);
   await check('second position');
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.locator(nav+' [data-rayon-open]').click();
+  await navTo('[data-rayon-open]');
   assert.equal(await whole.locator('[data-shelf-level="4"] [data-occurrence]').count(),2);
   await whole.locator('[data-occurrence="1"]').click();
   await page.locator('#rayon-details-placement .locate').click();
@@ -293,7 +301,7 @@ try{
   await extra.locator('.rayon-remove-shelf').click();
   assert.equal(await page.locator('.elevation-shelf').count(),3);
   // The simplified grid also supports moves without entering a horizontal shelf.
-  await page.locator(nav+' [data-rayon-open]').click();
+  await navTo('[data-rayon-open]');
   await whole.locator('[data-overview-zone=fruits] [data-occurrence="2"]').click();
   await page.locator('#rayonPlaceVisually').click();
   await page.locator('[data-jump=libre]').click();
@@ -304,7 +312,7 @@ try{
   assert.equal(await whole.locator('[data-overview-zone=legumes] [data-occurrence="1"]').count(),1);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('freshdesk-products')).filter(p=>p.name==='Courgette'&&p.stock===5&&p.secondPlacement?.zone==='libre').length),1);
   await check('whole grid touch placement');
-  await page.locator(nav+' [data-view=order]').click();await page.locator('#viewTitle').waitFor({state:'visible'});assert.equal(await page.locator('#viewTitle').textContent(),'Ma commande');await check('order');
+  await navTo('[data-view=order]');await page.locator('#viewTitle').waitFor({state:'visible'});assert.equal(await page.locator('#viewTitle').textContent(),'Ma commande');await check('order');
   // Start another count on this isolated fixture. The second facing is still there.
   await page.evaluate(()=>{
    const data=JSON.parse(localStorage.getItem('freshdesk-products'));
@@ -313,7 +321,7 @@ try{
    localStorage.setItem('freshdesk-products',JSON.stringify(data));
   });
   await page.reload({waitUntil:'domcontentloaded'});
-  await page.locator(nav+' [data-stock-open]').click();
+  await navTo('[data-stock-open]');
   await page.locator('#fleStockSearch').fill('courgette');
   await page.locator('#fleBatch').click();
   await page.locator('#batchReview summary').click();
@@ -326,7 +334,7 @@ try{
   await page.locator('#batchConfirm').click();
   assert.equal(await page.locator('#fleStockTracked').innerText(),'2 / 2');
   assert.equal(await page.locator('#fleBatch').isVisible(),false);
-  await page.locator(nav+' [data-view=order]').click();
+  await navTo('[data-view=order]');
   async function schedule(idx,mode){
    await page.locator('#deliveryAdd').click();
    const button=page.locator('#deliveryQuick button').nth(idx);
@@ -367,11 +375,11 @@ try{
   await page.reload({waitUntil:'domcontentloaded'});
   assert.equal(await page.locator('body').getAttribute('data-page'),'order');
   assert.equal(await card(firstDay).getAttribute('aria-pressed'),'true');
-  await page.locator(nav+' [data-view=catalog]').click();
+  await navTo('[data-view=catalog]');
   assert.equal(await page.locator('#catalogDay').inputValue(),firstDay);
   await page.locator('#catalogDay').selectOption(secondDay);
   assert.equal(await page.locator('[data-qty-input="sample-3"]').inputValue(),'5');
-  await page.locator(nav+' [data-stock-open]').click();
+  await navTo('[data-stock-open]');
   assert.equal(await page.locator('#stockDay').inputValue(),secondDay);
   await page.locator('#stockDay').selectOption(firstDay);
   page.once('dialog',dialog=>dialog.accept());
@@ -401,7 +409,6 @@ try{
    assert.equal(await page.locator('.fle-mobile-nav [aria-current=page]').count(),1);
    await check('location '+title);
   };
-  const navTo=selector=>page.locator(nav+' '+selector).click();
   const storage=()=>page.evaluate(()=>localStorage.getItem('freshdesk-products'));
   const original=await storage();
   await checkLocation('catalogue','Catalogue','[data-view=catalog]');
@@ -440,6 +447,14 @@ try{
   assert.ok(await page.locator('#rayonIsland').isVisible());
   await navTo('[data-rayon-open]');
   assert.ok(await page.locator('.whole-rayon').isVisible());
+  // Rapid navigation must settle on the last tab and leave the real
+  // controls available, with no transition layer remaining.
+  for(const key of ['[data-stock-open]','[data-view=order]','[data-rayon-open]']){
+   await page.locator(nav+' '+key).click();
+  }
+  await checkLocation('rayon','Rayon','[data-rayon-open]');
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-fle-shift'));
+  assert.equal(await storage(),original);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.evaluate(selector=>{
    const bar=document.querySelector(selector);

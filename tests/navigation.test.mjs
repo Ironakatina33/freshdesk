@@ -6,6 +6,10 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 
 test('Navigation, including styles and dependent modules, is available offline at matching versions',()=>{
  const html=read('index.html'),sw=read('freshdesk-sw.js');
+ for(const resource of ['hub/index.html','hub/preparation.html']){
+  const motion=read(resource).split('"').find(u=>u.includes('portal-motion.css?v='));
+  assert.ok(motion && sw.includes('./hub/'+motion.replace(/^\.\//,'')));
+ }
  for(const name of ['navigation.js','navigation.css','v5.js','ui.js','rayon.js','stock.js']){
   const url=html.split('"').find(s=>s.startsWith('freshdesk-'+name+'?v='));
   assert.ok(url&&sw.includes("'./"+url+"'"),name);

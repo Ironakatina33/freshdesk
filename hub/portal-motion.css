@@ -1,0 +1,25 @@
+/* Portail magasin et préparation de planning, y compris sans connexion. */
+@media screen and (prefers-reduced-motion:no-preference) {
+  @view-transition { navigation:auto }
+  :root { --city-ease:cubic-bezier(.2,.82,.22,1) }
+  .brand > img { view-transition-name:ornano-logo }
+  ::view-transition-group(*) { animation-duration:.28s;animation-timing-function:var(--city-ease) }
+  ::view-transition-old(root) { animation:portal-leave .17s ease-out both }
+  ::view-transition-new(root) { animation:portal-enter .28s var(--city-ease) both }
+  :root:has(.cards)::view-transition-new(root) { animation-name:portal-return }
+  :root:has(.cards)::view-transition-old(root) { animation-name:portal-back }
+  @keyframes portal-leave { to {opacity:0;transform:translateX(-2%)} }
+  @keyframes portal-enter { from {opacity:.08;transform:translateX(4%)} }
+  @keyframes portal-back { to {opacity:0;transform:translateX(2%)} }
+  @keyframes portal-return { from {opacity:.08;transform:translateX(-4%)} }
+  @keyframes portal-rise { from {opacity:.32;translate:0 12px} }
+  @keyframes portal-week { from {opacity:.35;translate:var(--offset) 0} }
+  .card,.hero,dialog[open] { animation:portal-rise .26s var(--city-ease) backwards }
+  .card:nth-child(2) { animation-delay:50ms }
+  .card:active,.back:active,.week-arrow:active,.quicktool:active { scale:.98 }
+  .sheet-scroller.next-week { --offset:14px;animation:portal-week .24s var(--city-ease) }
+  .sheet-scroller.prev-week { --offset:-14px;animation:portal-week .24s var(--city-ease) }
+}
+@media (prefers-reduced-motion:reduce) {
+  html,body,body *,body *::before,body *::after {scroll-behavior:auto!important;animation:none!important;transition:none!important}
+}
