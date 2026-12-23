@@ -44,14 +44,20 @@
   reveal(hero,x,y,245);
   reveal(hero?.querySelector('.illustration'),x*.65,5,320);
   reveal(panel.querySelector('.search-strip'),0,4,185);
-  for(const el of panel.querySelectorAll('#fleDaily,#deliveryPanel,.catalog-display,.fle-stock-stats,#rayonFocus')){
+  for(const el of panel.querySelectorAll('#fleDaily,#deliveryPanel,.catalog-display,.fle-stock-stats')){
    if(!el.hidden)reveal(el,x*.65,y*.65,220,16);
   }
   reveal(results(),x*.65,y*.65,225,22);
  }
  function results(){
   if(current==='stock')return $('fleStockRows');
-  if(current==='rayon')return $('rayonOverview').hidden?$('rayonBoard'):$('rayonOverview');
+  if(current==='rayon'){
+   // Animer le repère de la vue. Les cases et les commandes de l'étagère
+   // gardent des coordonnées fixes pour le toucher et le glisser-déposer.
+   if(!$('rayonFocus').hidden)return $('rayonFocusTitle');
+   if(!$('rayonOverview').hidden)return $('rayonIsland');
+   return $('rayonBoard').querySelector('.rayon-results-head,.whole-head');
+  }
   if(!$('empty').classList.contains('hidden'))return $('empty');
   return $('tableView').classList.contains('hidden')?$('alternateView'):$('tableView');
  }

@@ -81,6 +81,8 @@ dialog:not([open]),dialog:not([open])::backdrop,.overlay.hidden{pointer-events:n
  }
  .toast{animation:toastIn .21s var(--ease-page)}
  #backTop:not([hidden]),#cartShortcut:not([hidden]){animation:liftShortcut .23s var(--ease-page)}
+ #rayonBoard .shelf-arrival{animation:markShelf .65s ease-out}
+ @keyframes markShelf{from{box-shadow:inset 0 0 0 3px #abedbc}to{box-shadow:inset 0 0 0 3px transparent}}
  #rayonBoard .targeted{animation:locateTile .48s ease-out}
  @keyframes moveAlongBar{from{translate:var(--from-x,0) 0;scale:.76 1}65%{scale:1.15 1}to{translate:0 0}}
  @keyframes moveAlongSide{from{translate:0 var(--from-y,0);scale:1 .8}to{translate:0 0}}

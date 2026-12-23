@@ -283,6 +283,12 @@ try{
   assert.equal(await page.locator('.elevation-shelf').count(),3);
   await page.locator('#rayonAddShelf').click();
   assert.equal(await extra.locator('.slot-empty').count(),3);
+  const removeArea=await extra.locator('.rayon-remove-shelf').evaluate(button=>{
+   const rect=button.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+   const hit=document.elementFromPoint(x,y);
+   return {x,y,target:hit?.className,reached:hit===button||button.contains(hit)};
+  });
+  assert.ok(removeArea.reached,'The fourth shelf must be immediately usable '+JSON.stringify(removeArea));
   page.once('dialog',dialog=>dialog.accept());
   await extra.locator('.rayon-remove-shelf').click();
   assert.equal(await page.locator('.elevation-shelf').count(),3);

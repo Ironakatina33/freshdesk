@@ -35,8 +35,10 @@ function changeShelf(zone,action,last){
  const root=currentGrid()?.querySelector('[data-overview-zone="'+zone+'"]')||$("rayonBoard");
  const shelf=root.querySelector('[data-shelf-level="'+count+'"]');
  if(!shelf)return;
- shelf.focus({preventScroll:true});
- shelf.scrollIntoView({block:"center",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+ // Aligner la rangée sous les outils fixes sans déplacer son cadre horizontal.
+ jumpTo(shelf);
+ shelf.classList.add("shelf-arrival");
+ $("rayonLive").textContent=zoneName(zone)+" · "+(action==="add"?"Étagère "+count+" ajoutée":"Étagère "+last+" retirée");
 }
 const fridgeZone={id:"fridge",label:"Frigo intégré · Produits frais",icon:"❄"};
 function productArt(p){let node=E("span","crate-icon");node.innerHTML=window.FreshUI.art(p);return node}
